@@ -1,0 +1,140 @@
+package com.example.beetle.block;
+
+import com.example.beetle.BeetleContent;
+import com.example.beetle.core.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Set đẻ. Bọ hung, bọ hoa và kẹp kìm đẻ trong mùn: 2 lớp mùn (đáy nén chặt, trên tơi xốp).
+ * Kẹp kìm đẻ trong gỗ: 1 lớp mùn + gỗ mục đã ngâm, vùi một nửa.
+ */
+public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
+    private int layers;
+    private boolean wood;
+    private double substrateTemp = 22;
+
+    public EggBoxBlockEntity(BlockPos pos, BlockState state) {
+        super(BeetleContent.EGG_BOX_BE.get(), pos, state);
+    }
+
+    private BeetleData mother() {
+        for (BeetleData b : beetles) {
+            if (b.stage == Stage.ADULT && b.sex == BeetleData.Sex.FEMALE && b.sire != null) return b;
+        }
+        return null;
+    }
+
+    private boolean setupReady(Species s) {
+        return s.needsWood() ? layers >= 1 && wood : layers >= 2;
+    }
+
+    @Override
+    protected void simulate(double days) {
+        substrateTemp = airTemp + (substrateTemp - airTemp) * Math.exp(-0.15 * days);
+        double temp = Math.max(airTemp, substrateTemp);
+        Environment env = new Environment(temp, substrateTemp, humidity, layers > 0 ? 1 : 0, false);
+        for (BeetleData b : beetles) BiologySimulator.onBiologicalTick(b, env, days, rng);
+        BiologySimulator.cannibalism(beetles, days, rng);
+
+        BeetleData f = mother();
+        if (f == null || !setupReady(f.species) || humidity < 55 || humidity > 75 || temp > 30 || temp < 15) return;
+        BeetleData egg = BiologySimulator.tryLay(f, days, rng);
+        if (egg != null) beetles.add(egg);
+    }
+
+    @Override
+    protected String reject(BeetleData b) {
+        if (!b.isAlive() || b.stage != Stage.ADULT || b.sex != BeetleData.Sex.FEMALE || b.sire == null) {
+            return "Chỉ nhận bọ cái đã giao phối.";
+        }
+        return mother() != null ? "Hộp đã có một bọ cái." : null;
+    }
+
+    @Override
+    protected int extractIndex() {
+        BeetleData f = mother();
+        return f == null ? -1 : beetles.indexOf(f);
+    }
+
+    @Override
+    public boolean useItem(ItemStack stack, Player player) {
+        boolean soil = stack.is(BeetleContent.FLAKE_SOIL.get());
+        boolean fresh = stack.is(BeetleContent.FRESH_FLAKE_SOIL.get());
+        if (soil || fresh) {
+            if (layers >= 2) { say(player, "Hộp đã đủ mùn."); return true; }
+            layers++;
+            if (fresh) substrateTemp = 50;
+            humidity = 65;
+            consume(stack, player);
+            say(player, layers == 1 ? "Đã nén lớp mùn đáy." : "Đã phủ lớp mùn tơi.");
+        } else if (stack.is(BeetleContent.SOAKED_WOOD.get())) {
+            if (wood) { say(player, "Đã có gỗ."); return true; }
+            wood = true;
+            consume(stack, player);
+            say(player, "Đã vùi gỗ mục một nửa trong mùn.");
+        } else if (stack.is(BeetleContent.SOIL_SCOOP.get())) {
+            harvest(player);
+        } else {
+            return super.useItem(stack, player);
+        }
+        sync(look());
+        return true;
+    }
+
+    /** Đổ hộp ra khay: nhặt từng trứng/ấu trùng và bọ mẹ. */
+    private void harvest(Player player) {
+        int young = 0;
+        List<BeetleData> all = new ArrayList<>(beetles);
+        beetles.clear();
+        for (BeetleData b : all) {
+            if (b.stage != Stage.ADULT) {
+                if (!b.isAlive()) continue; // bỏ trứng hỏng
+                young++;
+            }
+            give(player, BeetleContent.beetleStack(b));
+        }
+        layers = 0;
+        wood = false;
+        say(player, "Thu được " + young + " trứng/ấu trùng.");
+    }
+
+    @Override
+    protected String header() {
+        return String.format(Locale.ROOT, "Hộp đẻ | %.0f°C | ẩm %.0f%% (%s) | mùn %d/2 | gỗ: %s",
+                Math.max(airTemp, substrateTemp), humidity, moistureName(), layers, wood ? "có" : "không");
+    }
+
+    @Override
+    public BlockState soilState() {
+        if (layers == 0) return null;
+        return (look() == 0 ? Blocks.COARSE_DIRT : look() == 1 ? Blocks.DIRT : Blocks.MUD).defaultBlockState();
+    }
+
+    @Override public float soilHeight() { return layers == 0 ? 1 / 16f : layers == 1 ? 4 / 16f : 7 / 16f; }
+    @Override public boolean hasWood() { return wood; }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("Layers", layers);
+        tag.putBoolean("Wood", wood);
+        tag.putDouble("SubstrateTemp", substrateTemp);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        layers = tag.getInt("Layers");
+        wood = tag.getBoolean("Wood");
+        substrateTemp = tag.getDouble("SubstrateTemp");
+    }
+}

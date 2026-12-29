@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "beetlebreeding",
+  "version": "2.0.0",
+  "name": "Beetle Breeding",
+  "description": "Mô phỏng nuôi bọ cánh cứng",
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.beetle.fabric.BeetleFabric"],
+    "client": ["com.example.beetle.fabric.BeetleFabricClient"]
+  },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "1.20.1", "java": ">=17", "fabric-api": "*" }
+}

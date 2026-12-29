@@ -1,0 +1,220 @@
+package com.example.beetle.core;
+
+import net.minecraft.nbt.CompoundTag;
+import java.util.Random;
+import java.util.UUID;
+
+/** Dữ liệu của MỘT cá thể. Lưu trong NBT của item và của block entity. */
+public final class BeetleData {
+    public enum Sex { MALE, FEMALE }
+
+    // Định danh và di truyền
+    public UUID id = UUID.randomUUID();
+    public UUID motherId, fatherId;          // null nếu là F0
+    public Species species = Species.HERCULES;
+    public Sex sex = Sex.MALE;
+    public Bloodline bloodline = Bloodline.COMMON;
+    public int generation;                   // F0, F1, F2...
+    public int inbreedingDepth;              // số đời cận huyết liên tiếp
+    public boolean crossBred;
+
+    // Phát triển
+    public Stage stage = Stage.EGG;
+    public double stageDays;                 // ngày đã ở pha hiện tại
+    public double adultDays;
+    public double weight = 0.05;             // gram
+    public double peakWeight = 0.05;
+    public double sizeMm;                    // chỉ có sau khi vũ hoá
+    public double l3TempSum, l3TempDays;     // nhiệt trung bình ở L3, ảnh hưởng size
+    public double jellyDays;                 // số ngày đã ăn jelly
+    public int jellyStock;                   // jelly còn trong hộp (ngày)
+
+    // Sức khoẻ
+    public double health = 100;
+    public double eggRot;                    // 0..1
+    public double diarrhea;                  // ngày còn tiêu chảy
+    public double lifeLost;                  // ngày tuổi thọ bị mất
+    public boolean deformed;
+    public boolean cellBroken;               // kén tự nhiên bị sập
+    public boolean artificialCell;
+    public boolean mandibleTied;
+    public String deathCause = "";
+
+    // Sinh sản (chỉ bọ cái đã giao phối)
+    public BeetleData sire;                  // bản chụp dữ liệu con đực
+    public int eggsLeft;
+    public double layTimer;
+    public int proteinFeeds;                 // số lần ăn jelly giàu đạm
+
+    public boolean isAlive() { return deathCause.isEmpty(); }
+
+    public void damage(double amount, String cause) {
+        if (!isAlive()) return;
+        health = Math.max(0, health - amount);
+        if (health == 0) deathCause = cause;
+    }
+
+    public void kill(String cause) {
+        if (isAlive()) { health = 0; deathCause = cause; }
+    }
+
+    public String generationLabel() {
+        if (generation == 0) return "F0 (Wild)";
+        return (crossBred ? "CBF" : "F") + generation;
+    }
+
+    public boolean readyToMate() {
+        return isAlive() && stage == Stage.ADULT && jellyDays >= 7;
+    }
+
+    public static BeetleData wild(Species s, Random r) {
+        BeetleData d = new BeetleData();
+        d.species = s;
+        d.sex = r.nextBoolean() ? Sex.MALE : Sex.FEMALE;
+        Bloodline[] all = Bloodline.values();
+        d.bloodline = r.nextDouble() < 0.03 ? Bloodline.COLOR_MUTANT : all[r.nextInt(3)];
+        return d;
+    }
+
+    /** Ấu trùng F0 đào được trong gỗ mục. */
+    public static BeetleData wildLarva(Species s, Random r) {
+        BeetleData d = wild(s, r);
+        double max = d.sex == Sex.MALE ? s.maleMaxW : s.femaleMaxW;
+        d.stage = r.nextBoolean() ? Stage.L2 : Stage.L3;
+        d.weight = max * (d.stage == Stage.L2 ? 0.08 + 0.05 * r.nextDouble() : 0.25 + 0.2 * r.nextDouble());
+        d.peakWeight = d.weight;
+        return d;
+    }
+
+    /** Bọ trưởng thành F0: chưa ăn jelly nên chưa giao phối được ngay. */
+    public static BeetleData wildAdult(Species s, Random r) {
+        BeetleData d = wild(s, r);
+        d.stage = Stage.ADULT;
+        double max = d.sex == Sex.MALE ? s.maleMaxW : s.femaleMaxW;
+        d.weight = d.peakWeight = max * (0.45 + 0.35 * r.nextDouble());
+        d.sizeMm = BiologySimulator.computeSize(d, r);
+        d.adultDays = r.nextInt(s.adultDays / 4);
+        return d;
+    }
+
+    /** Số CustomModelData, phải khớp với overrides trong models/item/beetle.json. */
+    public int modelId() {
+        int v = species.ordinal() * 2 + (sex == Sex.MALE ? 0 : 1); // tối đa 10000 biến thể
+        return switch (stage) {
+            case EGG -> 1;
+            case L1 -> 2;
+            case L2 -> 3;
+            case L3 -> 4;
+            case PREPUPA -> 5;
+            case PUPA -> 10000 + v;
+            case DORMANT -> 30000 + v;
+            case ADULT -> (bloodline.mutantColor ? 40000 : 20000) + v;
+        };
+    }
+
+    private boolean relatedTo(BeetleData o) {
+        if (id.equals(o.motherId) || id.equals(o.fatherId)) return true;
+        if (o.id.equals(motherId) || o.id.equals(fatherId)) return true;
+        return motherId != null && (motherId.equals(o.motherId) || motherId.equals(o.fatherId))
+            || fatherId != null && (fatherId.equals(o.fatherId) || fatherId.equals(o.motherId));
+    }
+
+    /** Sinh một trứng từ cặp bố mẹ đã sẵn sàng. */
+    public static BeetleData breed(BeetleData mother, BeetleData father, Random r) {
+        if (mother.species != father.species || mother.sex != Sex.FEMALE || father.sex != Sex.MALE
+                || !mother.readyToMate() || !father.readyToMate()) {
+            throw new IllegalStateException("Cặp bố mẹ không hợp lệ hoặc chưa chín sinh dục");
+        }
+        BeetleData egg = new BeetleData();
+        egg.species = mother.species;
+        egg.sex = r.nextBoolean() ? Sex.MALE : Sex.FEMALE;
+        egg.motherId = mother.id;
+        egg.fatherId = father.id;
+        egg.generation = Math.max(mother.generation, father.generation) + 1;
+        boolean related = mother.relatedTo(father);
+        egg.inbreedingDepth = related ? Math.max(mother.inbreedingDepth, father.inbreedingDepth) + 1 : 0;
+        egg.crossBred = !related && (mother.bloodline != father.bloodline
+                || mother.crossBred || father.crossBred);
+        egg.bloodline = r.nextBoolean() ? mother.bloodline : father.bloodline;
+        if (r.nextDouble() < 0.01) egg.bloodline = Bloodline.COLOR_MUTANT;
+        // Cận huyết từ F3: tăng tỷ lệ chết non
+        if (r.nextDouble() < 0.10 * egg.inbreedingPenaltySteps()) egg.kill("Chết non do cận huyết");
+        return egg;
+    }
+
+    public int inbreedingPenaltySteps() { return Math.max(0, inbreedingDepth - 2); }
+
+    public CompoundTag save() {
+        CompoundTag t = new CompoundTag();
+        t.putUUID("Id", id);
+        if (motherId != null) t.putUUID("Mother", motherId);
+        if (fatherId != null) t.putUUID("Father", fatherId);
+        t.putString("Species", species.name());
+        t.putString("Sex", sex.name());
+        t.putString("Bloodline", bloodline.name());
+        t.putString("Stage", stage.name());
+        t.putInt("Generation", generation);
+        t.putInt("Inbreeding", inbreedingDepth);
+        t.putBoolean("CrossBred", crossBred);
+        t.putDouble("StageDays", stageDays);
+        t.putDouble("AdultDays", adultDays);
+        t.putDouble("Weight", weight);
+        t.putDouble("PeakWeight", peakWeight);
+        t.putDouble("Size", sizeMm);
+        t.putDouble("L3TempSum", l3TempSum);
+        t.putDouble("L3TempDays", l3TempDays);
+        t.putDouble("JellyDays", jellyDays);
+        t.putInt("JellyStock", jellyStock);
+        t.putDouble("Health", health);
+        t.putDouble("EggRot", eggRot);
+        t.putDouble("Diarrhea", diarrhea);
+        t.putDouble("LifeLost", lifeLost);
+        t.putBoolean("Deformed", deformed);
+        t.putBoolean("CellBroken", cellBroken);
+        t.putBoolean("ArtificialCell", artificialCell);
+        t.putBoolean("MandibleTied", mandibleTied);
+        t.putString("DeathCause", deathCause);
+        t.putInt("EggsLeft", eggsLeft);
+        t.putDouble("LayTimer", layTimer);
+        t.putInt("Protein", proteinFeeds);
+        if (sire != null) t.put("Sire", sire.save());
+        return t;
+    }
+
+    public static BeetleData load(CompoundTag t) {
+        BeetleData d = new BeetleData();
+        if (t.hasUUID("Id")) d.id = t.getUUID("Id");
+        if (t.hasUUID("Mother")) d.motherId = t.getUUID("Mother");
+        if (t.hasUUID("Father")) d.fatherId = t.getUUID("Father");
+        d.species = Species.valueOf(t.getString("Species"));
+        d.sex = Sex.valueOf(t.getString("Sex"));
+        d.bloodline = Bloodline.valueOf(t.getString("Bloodline"));
+        d.stage = Stage.valueOf(t.getString("Stage"));
+        d.generation = t.getInt("Generation");
+        d.inbreedingDepth = t.getInt("Inbreeding");
+        d.crossBred = t.getBoolean("CrossBred");
+        d.stageDays = t.getDouble("StageDays");
+        d.adultDays = t.getDouble("AdultDays");
+        d.weight = t.getDouble("Weight");
+        d.peakWeight = t.getDouble("PeakWeight");
+        d.sizeMm = t.getDouble("Size");
+        d.l3TempSum = t.getDouble("L3TempSum");
+        d.l3TempDays = t.getDouble("L3TempDays");
+        d.jellyDays = t.getDouble("JellyDays");
+        d.jellyStock = t.getInt("JellyStock");
+        d.health = t.getDouble("Health");
+        d.eggRot = t.getDouble("EggRot");
+        d.diarrhea = t.getDouble("Diarrhea");
+        d.lifeLost = t.getDouble("LifeLost");
+        d.deformed = t.getBoolean("Deformed");
+        d.cellBroken = t.getBoolean("CellBroken");
+        d.artificialCell = t.getBoolean("ArtificialCell");
+        d.mandibleTied = t.getBoolean("MandibleTied");
+        d.deathCause = t.getString("DeathCause");
+        d.eggsLeft = t.getInt("EggsLeft");
+        d.layTimer = t.getDouble("LayTimer");
+        d.proteinFeeds = t.getInt("Protein");
+        if (t.contains("Sire")) d.sire = load(t.getCompound("Sire"));
+        return d;
+    }
+}

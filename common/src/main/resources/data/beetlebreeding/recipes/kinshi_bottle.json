@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "item": "beetlebreeding:sawdust"
+    },
+    {
+      "item": "beetlebreeding:sawdust"
+    },
+    {
+      "item": "beetlebreeding:bran"
+    },
+    {
+      "item": "minecraft:brown_mushroom"
+    }
+  ],
+  "result": {
+    "item": "beetlebreeding:kinshi_bottle",
+    "count": 1
+  }
+}

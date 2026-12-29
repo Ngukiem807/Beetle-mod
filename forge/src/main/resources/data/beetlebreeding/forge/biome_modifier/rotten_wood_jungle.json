@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#minecraft:is_jungle",
+  "features": "beetlebreeding:white_rotten_wood",
+  "step": "vegetal_decoration"
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "beetlebreeding:block/chamber_top",
+    "side": "beetlebreeding:block/chamber_side_on",
+    "bottom": "beetlebreeding:block/chamber_top"
+  }
+}

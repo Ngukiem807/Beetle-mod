@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "beetlebreeding:block/rotten_wood_top",
+    "side": "beetlebreeding:block/rotten_wood_side"
+  }
+}

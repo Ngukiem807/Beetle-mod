@@ -1,0 +1,214 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "beetlebreeding:item/beetle/egg",
+    "a": "beetlebreeding:item/beetle/egg",
+    "b": "beetlebreeding:item/beetle/egg"
+  },
+  "elements": [
+    {
+      "from": [
+        6,
+        0,
+        6.5
+      ],
+      "to": [
+        10,
+        3,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            4,
+            3
+          ],
+          "texture": "#a"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            4,
+            3
+          ],
+          "texture": "#a"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            3
+          ],
+          "texture": "#a"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            3
+          ],
+          "texture": "#a"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            4,
+            3.0
+          ],
+          "texture": "#a"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            4,
+            3.0
+          ],
+          "texture": "#a"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        0.5,
+        6
+      ],
+      "to": [
+        9.5,
+        2.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            2.0
+          ],
+          "texture": "#a"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            2.0
+          ],
+          "texture": "#a"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            4,
+            2.0
+          ],
+          "texture": "#a"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            4,
+            2.0
+          ],
+          "texture": "#a"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            4
+          ],
+          "texture": "#a"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            4
+          ],
+          "texture": "#a"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        3,
+        7
+      ],
+      "to": [
+        9.5,
+        3.5,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            1
+          ],
+          "texture": "#a"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            1
+          ],
+          "texture": "#a"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2,
+            1
+          ],
+          "texture": "#a"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2,
+            1
+          ],
+          "texture": "#a"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            2
+          ],
+          "texture": "#a"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            3.0,
+            2
+          ],
+          "texture": "#a"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+name: build
+on: [push, workflow_dispatch]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          javac -encoding utf-8 -d out test/stubs/net/minecraft/nbt/CompoundTag.java common/src/main/java/com/example/beetle/core/*.java test/java/SimTest.java
+          java -cp out SimTest
+
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - loader: forge
+            java: '17'
+            gradle: '8.8'
+          - loader: fabric
+            java: '25'
+            gradle: '9.9.4'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ matrix.gradle }}
+      - run: gradle build --stacktrace
+        working-directory: ${{ matrix.loader }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beetlebreeding-${{ matrix.loader }}
+          path: ${{ matrix.loader }}/build/libs/*.jar
