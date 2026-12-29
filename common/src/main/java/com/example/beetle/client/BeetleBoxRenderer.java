@@ -3,6 +3,7 @@ package com.example.beetle.client;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
 import com.example.beetle.core.BeetleData;
+import com.example.beetle.core.L3Phase;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -44,7 +45,7 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
             float y = top + 0.01f;
             if (b.stage.isFeedingLarva()) tunnel(pose, buffers, x, top, z, light, overlay);
             if (b.stage == Stage.PREPUPA || b.stage == Stage.PUPA) cell(pose, buffers, b, x, top, z, light, overlay);
-            if (b.stage == Stage.DORMANT) y -= 0.03f;
+            if (b.stage == Stage.TENERAL || b.stage == Stage.DORMANT) y -= 0.03f;
             beetle(b, time, x, y, z, pose, buffers, light, overlay);
         }
     }
@@ -70,10 +71,11 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
             }
             case L1, L2, L3, PREPUPA -> {
                 rig = "larva";
-                variant = b.stage.name().toLowerCase(Locale.ROOT);
+                // L3 mạt kỳ ngả vàng kem như tiền nhộng
+                variant = b.l3Phase() == L3Phase.LATE ? "prepupa" : b.stage.name().toLowerCase(Locale.ROOT);
                 double max = male ? s.maleMaxW : s.femaleMaxW;
                 scale = 0.2f + 0.36f * (float) Math.cbrt(Math.min(1, b.weight / max));
-                walk = !alive ? 0 : b.stage == Stage.PREPUPA ? 0.2f : 1;
+                walk = !alive || b.shockDays > 0 ? 0 : b.stage == Stage.PREPUPA ? 0.2f : 1;
             }
             default -> {
                 double max = male ? s.maleMaxMm : s.femaleMaxMm;
@@ -81,12 +83,12 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
                 scale = 0.2f + 0.18f * (float) Math.min(1, mm / 180);
                 if (b.stage == Stage.PUPA) {
                     variant = "pupa";
-                } else if (b.stage == Stage.DORMANT) {
+                } else if (b.stage == Stage.TENERAL) {
                     variant = "teneral";
                 } else {
                     variant = b.bloodline.mutantColor ? "mutant" : "adult";
                     metallic = s.metallic || b.bloodline.mutantColor;
-                    if (alive) { // bò vòng nhỏ, thỉnh thoảng dừng lại
+                    if (alive && b.stage == Stage.ADULT) { // ngủ đông nằm yên; trưởng thành bò vòng nhỏ
                         double theta = 0.025 * (time + Math.sin(0.04 * time + phase) / 0.04) + phase;
                         x += (float) (0.05 * Math.cos(theta));
                         z += (float) (0.05 * Math.sin(theta));

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " WW",
+    " WW",
+    "S  "
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:string"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "item": "beetlebreeding:insect_net",
+    "count": 1
+  }
+}

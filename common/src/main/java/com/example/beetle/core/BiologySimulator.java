@@ -15,6 +15,17 @@ public final class BiologySimulator {
 
         heatAndCold(b, env, temp, days);
         if (!b.isAlive()) return;
+        stress(b, env, temp, days);
+
+        // Sốc vi sinh: bỏ ăn, sụt cân nhẹ, đứng phát triển
+        if (b.shockDays > 0) {
+            if (b.stage.isFeedingLarva()) {
+                b.shockDays = Math.max(0, b.shockDays - days);
+                b.weight *= Math.pow(0.999, days);
+                return;
+            }
+            b.shockDays = 0;
+        }
         b.stageDays += days;
 
         switch (b.stage) {
@@ -22,6 +33,7 @@ public final class BiologySimulator {
             case L1, L2, L3 -> larva(b, env, temp, days);
             case PREPUPA -> prepupa(b);
             case PUPA -> pupa(b, days, rng);
+            case TENERAL -> teneral(b);
             case DORMANT -> dormant(b);
             case ADULT -> adult(b, days);
         }
@@ -43,6 +55,22 @@ public final class BiologySimulator {
         }
     }
 
+    /** Căng thẳng sinh lý ở giai đoạn tạo hình sừng/cánh: nóng, khô, hũ chật. */
+    private static void stress(BeetleData b, Environment env, double temp, double days) {
+        if (b.stage != Stage.L3 && b.stage != Stage.PREPUPA && b.stage != Stage.PUPA) return;
+        Species s = b.species;
+        if (temp > s.tempHi + 2) b.stress += (temp - s.tempHi - 2) * 0.002 * days;
+        double dry = s.humidLo - 10 - env.humidity();
+        if (dry > 0) b.stress += dry * 0.0004 * days;
+        if (b.stage == Stage.L3 && jarTooSmall(env, s)) {
+            b.stress += (1 - (double) env.jarMl() / s.minJarMl) * 1.2 / s.l3Days * days;
+        }
+    }
+
+    private static boolean jarTooSmall(Environment env, Species s) {
+        return env.jarMl() > 0 && env.jarMl() < s.minJarMl;
+    }
+
     private static void egg(BeetleData b, Environment env, double days) {
         if (env.humidity() < 60 || env.humidity() > 70) {
             double off = env.humidity() < 60 ? 60 - env.humidity() : env.humidity() - 70;
@@ -54,32 +82,23 @@ public final class BiologySimulator {
 
     private static void larva(BeetleData b, Environment env, double temp, double days) {
         Species s = b.species;
-        if (env.food() <= 0) b.damage(2 * days, "Chết đói");
+        L3Phase phase = b.l3Phase();
+        boolean feeding = phase != L3Phase.LATE;
+        if (feeding && env.food() <= 0) b.damage(2 * days, "Chết đói");
         if (env.humidity() < s.humidLo - 15 || env.humidity() > s.humidHi + 15) {
             b.damage(1.5 * days, "Độ ẩm mùn sai kéo dài");
         }
 
         // Chỉ kẹp kìm ăn gỗ mục mới ăn được nấm; loài chuyên gỗ ăn mùn thường thì chậm lớn
         if (env.kinshi() && !s.needsWood()) b.damage(3 * days, "Sai thức ăn (bình Kinshi)");
-        double q = quality(s, temp, env);
-        if (!env.kinshi() && s.diet == Species.Diet.KINSHI_OR_WOOD) q *= 0.6;
-        double max = (b.sex == Sex.MALE ? s.maleMaxW : s.femaleMaxW)
-                * b.bloodline.weightFactor
-                * (1 - 0.05 * b.inbreedingPenaltySteps());
-        if (env.kinshi() && s.needsWood()) max *= 1.08;
 
-        double cap, rate;
-        switch (b.stage) {
-            case L1 -> { cap = 0.04; rate = 0.08; }
-            case L2 -> { cap = 0.20; rate = 0.07; }
-            default -> { cap = 1.00; rate = 0.018; }
-        }
-        double target = max * cap * (0.45 + 0.55 * q);
-        if (env.food() > 0 && temp <= 30) {
-            // Tiến dần tới target; môi trường xấu làm target thấp nên có thể sụt cân
-            b.weight += (target - b.weight) * (1 - Math.exp(-rate * days));
+        if (!feeding) {
+            // Ngả vàng: thải sạch ruột, nhẹ đi khoảng 12% so với đỉnh
+            double floor = b.peakWeight * 0.88;
+            double loss = b.peakWeight * 0.12 * days / ((1 - L3Phase.LATE_START) * s.l3Days);
+            if (b.weight > floor) b.weight = Math.max(floor, b.weight - loss);
         } else {
-            b.weight *= Math.pow(0.995, days);
+            grow(b, env, temp, days, phase);
         }
         b.peakWeight = Math.max(b.peakWeight, b.weight);
         if (b.stage == Stage.L3) {
@@ -91,6 +110,38 @@ public final class BiologySimulator {
         if (b.isAlive() && b.stageDays >= need) advance(b);
     }
 
+    private static void grow(BeetleData b, Environment env, double temp, double days, L3Phase phase) {
+        Species s = b.species;
+        double q = quality(s, temp, env);
+        if (!env.kinshi() && s.diet == Species.Diet.KINSHI_OR_WOOD) q *= 0.6;
+        double max = (b.sex == Sex.MALE ? s.maleMaxW : s.femaleMaxW)
+                * b.bloodline.weightFactor
+                * (1 - 0.05 * b.inbreedingPenaltySteps());
+        if (env.kinshi() && s.needsWood()) max *= 1.08;
+        // Hũ chật: còi cọc
+        if (b.stage == Stage.L3 && jarTooSmall(env, s)) max *= 0.6 + 0.4 * env.jarMl() / s.minJarMl;
+
+        double cap, baseRate, duration;
+        switch (b.stage) {
+            case L1 -> { cap = 0.04; baseRate = 0.08; duration = s.l1Days; }
+            case L2 -> { cap = 0.20; baseRate = 0.07; duration = s.l2Days; }
+            default -> {
+                boolean early = phase == L3Phase.EARLY;
+                cap = early ? 0.60 : 1.00;
+                baseRate = 0.018;
+                duration = s.l3Days * (early ? L3Phase.MID_START : L3Phase.LATE_START - L3Phase.MID_START);
+            }
+        }
+        double rate = Math.max(baseRate, 3.5 / duration);
+        double target = max * cap * (0.45 + 0.55 * q);
+        if (env.food() > 0 && temp <= 30) {
+            // Tiến dần tới target; môi trường xấu làm target thấp nên có thể sụt cân
+            b.weight += (target - b.weight) * (1 - Math.exp(-rate * days));
+        } else {
+            b.weight *= Math.pow(0.995, days);
+        }
+    }
+
     private static double quality(Species s, double temp, Environment env) {
         double tOff = Math.max(0, Math.max(s.tempLo - temp, temp - s.tempHi));
         double hOff = Math.max(0, Math.max(s.humidLo - env.humidity(), env.humidity() - s.humidHi));
@@ -100,16 +151,26 @@ public final class BiologySimulator {
     }
 
     private static void prepupa(BeetleData b) {
-        // Ngừng ăn, sút nhẹ khi nén kén; size vẫn tính theo đỉnh cân
-        b.weight = b.peakWeight * (1 - 0.1 * Math.min(1, b.stageDays / b.species.prepupaDays));
+        // Sút thêm khi nén kén; size vẫn tính theo đỉnh cân
+        double done = Math.min(1, b.stageDays / b.species.prepupaDays);
+        b.weight = Math.min(b.weight, b.peakWeight * (0.90 - 0.08 * done));
         if (b.stageDays >= b.species.prepupaDays) advance(b);
     }
 
     private static void pupa(BeetleData b, double days, Random rng) {
-        if (b.cellBroken && !b.artificialCell) b.damage(3 * days, "Nhộng chết do sập kén");
+        if (b.cellBroken && !b.artificialCell) {
+            b.damage(200.0 / b.species.pupaDays * days, "Nhộng chết do sập kén");
+        }
         if (!b.isAlive() || b.stageDays < b.species.pupaDays) return;
+        if (b.deformity == Deformity.NONE && rng.nextDouble() < Math.min(0.85, b.stress)) {
+            b.deform(Deformity.pick(b.species, b.sex == Sex.MALE, rng));
+        }
         b.sizeMm = computeSize(b, rng);
         advance(b);
+    }
+
+    private static void teneral(BeetleData b) {
+        if (b.stageDays >= b.species.teneralDays) advance(b);
     }
 
     private static void dormant(BeetleData b) {
@@ -148,7 +209,7 @@ public final class BiologySimulator {
         double size = base * b.bloodline.sizeFactor * tempFactor
                 * (1 - 0.04 * b.inbreedingPenaltySteps())
                 * (1 + rng.nextGaussian() * 0.01);
-        if (b.deformed) size *= 0.92;
+        if (b.deformed) size *= b.deformity == Deformity.NONE ? 0.92 : b.deformity.sizeFactor;
         return Math.round(size * 10) / 10.0;
     }
 
@@ -164,7 +225,7 @@ public final class BiologySimulator {
         b.artificialCell = false;
         double roll = rng.nextDouble();
         if (roll < 0.25) b.kill("Nhộng chết do sập kén");
-        else if (roll < 0.70) b.deformed = true; // hỏng cánh, cong sừng
+        else if (roll < 0.70) b.deform(Deformity.pick(b.species, b.sex == Sex.MALE, rng));
     }
 
     /** Lôi bọ đang ngủ đông ra ngoài hoặc ép ăn. */
@@ -172,6 +233,23 @@ public final class BiologySimulator {
         if (b.stage != Stage.DORMANT) return;
         double done = b.stageDays / b.species.dormancyDays;
         b.damage(40 + 40 * (1 - done) + rng.nextInt(30), "Stress khi đang ngủ đông");
+    }
+
+    /** Động vào bọ non khi vỏ còn mềm: dễ nhăn cánh. */
+    public static void disturbTeneral(BeetleData b, Random rng) {
+        if (b.stage != Stage.TENERAL || b.deformity != Deformity.NONE) return;
+        if (rng.nextDouble() < 0.35) b.deform(Deformity.WRINKLED_ELYTRA);
+    }
+
+    /** Bọ thả ngoài tự nhiên: chỉ già đi và cứng vỏ, không xét hộp nuôi. */
+    public static void ageFree(BeetleData b, double days) {
+        if (!b.isAlive() || !b.stage.isImago()) return;
+        b.stageDays += days;
+        switch (b.stage) {
+            case TENERAL -> teneral(b);
+            case DORMANT -> dormant(b);
+            default -> adult(b, days);
+        }
     }
 
     /** Nuôi chung ấu trùng L2/L3 của loài hung dữ: cắn nhau. */
@@ -240,7 +318,7 @@ public final class BiologySimulator {
             }
             case L1, L2, L3 -> {
                 b.weight *= Math.pow(0.995, days);
-                b.damage(0.5 * days, "Chết đói trong túi");
+                if (b.l3Phase() != L3Phase.LATE) b.damage(0.5 * days, "Chết đói trong túi");
             }
             case ADULT -> {
                 b.adultDays += days;

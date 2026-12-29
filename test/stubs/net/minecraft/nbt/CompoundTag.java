@@ -11,4 +11,5 @@ public class CompoundTag {
     public void putBoolean(String k,boolean v){m.put(k,v);} public boolean getBoolean(String k){return (boolean)m.getOrDefault(k,false);}
     public void put(String k,CompoundTag v){m.put(k,v);} public CompoundTag getCompound(String k){return (CompoundTag)m.getOrDefault(k,new CompoundTag());}
     public boolean contains(String k){return m.containsKey(k);}
+    public void remove(String k){m.remove(k);}
 }

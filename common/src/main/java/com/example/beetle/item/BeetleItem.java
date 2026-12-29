@@ -1,23 +1,56 @@
 package com.example.beetle.item;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.block.BeetleBlock;
+import com.example.beetle.core.BioTime;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
+import com.example.beetle.core.Stage;
+import com.example.beetle.entity.BeetleEntity;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
 
 public class BeetleItem extends Item {
     private static final int CARRY_INTERVAL = 600;
+
+    /** Shift + chuột phải lên khối: thả bọ đã vũ hoá ra ngoài. */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;
+        Level level = context.getLevel();
+        BlockPos clicked = context.getClickedPos();
+        if (level.getBlockState(clicked).getBlock() instanceof BeetleBlock) return InteractionResult.PASS;
+        BeetleData data = read(context.getItemInHand());
+        if (data == null || !data.isAlive() || !data.stage.isImago()) return InteractionResult.PASS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+
+        BeetleEntity beetle = BeetleContent.BEETLE_ENTITY.get().create(level);
+        if (beetle == null) return InteractionResult.FAIL;
+        BlockPos at = clicked.relative(context.getClickedFace());
+        beetle.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, player.getYRot() + 180, 0);
+        BiologySimulator.disturbTeneral(data, new Random());
+        BiologySimulator.disturbDormant(data, new Random());
+        beetle.setBeetle(data);
+        beetle.setReleased(true);
+        level.addFreshEntity(beetle);
+        if (!player.getAbilities().instabuild) context.getItemInHand().shrink(1);
+        return InteractionResult.CONSUME;
+    }
 
     public BeetleItem(Properties props) { super(props); }
 
@@ -30,8 +63,9 @@ public class BeetleItem extends Item {
     public Component getName(ItemStack stack) {
         BeetleData b = read(stack);
         if (b == null) return super.getName(stack);
-        String sex = b.stage.ordinal() >= 5 ? (b.sex == BeetleData.Sex.MALE ? " ♂" : " ♀") : "";
-        return Component.literal(b.species.vi + " (" + b.species.latin + ") " + b.stage + sex + (b.isAlive() ? "" : " (chết)"));
+        String sex = b.stage.ordinal() >= Stage.PUPA.ordinal() ? (b.sex == BeetleData.Sex.MALE ? " ♂" : " ♀") : "";
+        return Component.literal(b.species.vi + " (" + b.species.latin + ") " + b.stage.label + sex
+                + (b.isAlive() ? "" : " (chết)"));
     }
 
     @Override
@@ -39,6 +73,14 @@ public class BeetleItem extends Item {
         BeetleData b = read(stack);
         if (b == null) return;
         line(tooltip, b.generationLabel() + " | " + b.bloodline.label);
+        line(tooltip, b.stageLabel());
+        if (b.deformed) line(tooltip, "Dị tật: " + b.deformity.label);
+        if (b.shockDays > 0) line(tooltip, "Đang sốc vi sinh");
+        if (b.stage.isFeedingLarva() || b.stage == Stage.PREPUPA) {
+            line(tooltip, String.format(Locale.ROOT, "Nặng %.1f g | hũ L3 tối thiểu %d ml",
+                    b.weight, b.species.minJarMl));
+        }
+        if (b.stage.isImago()) line(tooltip, "Shift + chuột phải lên khối để thả");
         if (b.sizeMm > 0) line(tooltip, String.format(Locale.ROOT, "Dài %.1f mm", b.sizeMm));
         line(tooltip, String.format(Locale.ROOT, "Sức khoẻ %.0f", b.health));
         if (!b.isAlive()) line(tooltip, b.deathCause);
@@ -56,7 +98,7 @@ public class BeetleItem extends Item {
         if (!(entity instanceof Player player) || player.getAbilities().instabuild) return;
         BeetleData b = read(stack);
         if (b == null || !b.isAlive()) return;
-        BiologySimulator.onCarried(b, 1);
+        BiologySimulator.onCarried(b, CARRY_INTERVAL / BioTime.TICKS_PER_BIO_DAY);
         stack.addTagElement(BeetleContent.NBT_KEY, b.save());
     }
 }

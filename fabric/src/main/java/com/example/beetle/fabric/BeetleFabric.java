@@ -2,27 +2,40 @@ package com.example.beetle.fabric;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BreedingChamberBlockEntity;
+import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.item.BeetleSpawnEggs;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
@@ -34,13 +47,21 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
     public void onInitialize() {
         BeetleContent.register(this, BreedingChamberBlockEntity::new);
 
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(entries -> BeetleContent.creativeStacks().forEach(entries::accept));
-
         BiomeModifications.addFeature(
                 BiomeSelectors.tag(BiomeTags.IS_FOREST).or(BiomeSelectors.tag(BiomeTags.IS_JUNGLE)),
                 GenerationStep.Decoration.VEGETAL_DECORATION,
                 ResourceKey.create(Registries.PLACED_FEATURE, id("white_rotten_wood")));
+
+        // Trùng trọng số với forge/biome_modifier/spawn_*.json
+        spawn(BiomeTags.IS_JUNGLE, 20);
+        spawn(BiomeTags.IS_FOREST, 12);
+        spawn(BiomeTags.IS_TAIGA, 6);
+        spawn(BiomeTags.IS_SAVANNA, 6);
+    }
+
+    private static void spawn(TagKey<Biome> biomes, int weight) {
+        BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
+                BeetleContent.BEETLE_ENTITY.get(), weight, 1, 2);
     }
 
     @Override
@@ -61,5 +82,34 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
         BlockEntityType<T> type = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id(name),
                 FabricBlockEntityTypeBuilder.<T>create(factory::apply, block.get()).build());
         return () -> type;
+    }
+
+    @Override
+    public Supplier<EntityType<BeetleEntity>> entity(String name, Supplier<EntityType<BeetleEntity>> factory) {
+        EntityType<BeetleEntity> type = Registry.register(BuiltInRegistries.ENTITY_TYPE, id(name), factory.get());
+        FabricDefaultAttributeRegistry.register(type, BeetleEntity.createAttributes());
+        SpawnPlacements.register(type, SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BeetleEntity::checkSpawn);
+        return () -> type;
+    }
+
+    @Override
+    public Supplier<Item> spawnEgg(String name, Supplier<EntityType<BeetleEntity>> type, int background, int spots) {
+        return item(name, () -> new SpawnEggItem(type.get(), background, spots, new Item.Properties()) {
+            @Override
+            public Component getName(ItemStack stack) {
+                return BeetleSpawnEggs.name(stack, super.getName(stack));
+            }
+        });
+    }
+
+    @Override
+    public void creativeTab(String name, Component title, Supplier<ItemStack> icon,
+                            Consumer<CreativeModeTab.Output> filler) {
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id(name), FabricItemGroup.builder()
+                .title(title)
+                .icon(icon)
+                .displayItems((parameters, output) -> filler.accept(output))
+                .build());
     }
 }

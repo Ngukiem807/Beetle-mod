@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import com.example.beetle.core.BioTime;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -16,7 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 public abstract class BeetleBlockEntity extends BlockEntity {
-    public static final int TICKS_PER_BIO_DAY = 600; // 30 giây thật
+    /** 7 ngày Minecraft = 1 năm thật, xem {@link BioTime}. */
+    public static final double TICKS_PER_BIO_DAY = BioTime.TICKS_PER_BIO_DAY;
 
     protected BeetleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);

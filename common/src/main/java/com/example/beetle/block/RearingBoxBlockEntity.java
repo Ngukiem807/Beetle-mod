@@ -36,13 +36,13 @@ public class RearingBoxBlockEntity extends BeetleContainerBlockEntity {
         int eating = 0;
         for (BeetleData b : beetles) {
             BiologySimulator.onBiologicalTick(b, env, days, rng);
-            if (b.isAlive() && b.stage.isFeedingLarva()) eating++;
+            if (b.isEating()) eating++;
         }
         BiologySimulator.cannibalism(beetles, days, rng);
         food = Math.max(0, food - eating * (kinshi ? 0.008 : 0.006) * days);
 
         logTimer += days;
-        if (logTimer >= 10 && !beetles.isEmpty()) {
+        if (logTimer >= 25 && !beetles.isEmpty()) { // 20 mốc phủ khoảng 500 ngày
             logTimer = 0;
             weightLog.add((int) Math.round(beetles.get(0).weight * 10));
             if (weightLog.size() > 20) weightLog.remove(0);

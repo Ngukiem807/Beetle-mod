@@ -1,8 +1,13 @@
 package com.example.beetle.block;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.core.Habitat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -10,6 +15,12 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Nhiệt độ không khí: biome, lò đang cháy, băng/tuyết, tủ mát. */
 public final class Climate {
     private Climate() {}
+
+    /** Sinh cảnh để chọn loài bọ hoang dã. */
+    public static Habitat.Zone zone(LevelReader level, BlockPos pos) {
+        Holder<Biome> biome = level.getBiome(pos);
+        return Habitat.zone(biome.is(BiomeTags.IS_JUNGLE), biome.value().getBaseTemperature());
+    }
 
     public static double airTemp(Level level, BlockPos pos) {
         double t = 10 + 15 * level.getBiome(pos).value().getBaseTemperature();

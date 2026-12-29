@@ -21,5 +21,12 @@
   "item.beetlebreeding.bran": "Cám",
   "item.beetlebreeding.yeast": "Men vi sinh",
   "item.beetlebreeding.soaked_rotten_wood": "Gỗ mục đã ngâm, bóc vỏ",
-  "item.beetlebreeding.debug_clock": "Đồng hồ thử nghiệm (Creative)"
+  "item.beetlebreeding.debug_clock": "Đồng hồ thử nghiệm (Creative)",
+  "block.beetlebreeding.fermented_fruit_trap": "Bẫy trái cây lên men",
+  "block.beetlebreeding.light_trap": "Bẫy đèn cao áp",
+  "item.beetlebreeding.insect_net": "Vợt bắt côn trùng",
+  "item.beetlebreeding.beetle_spawn_egg": "Trứng triệu hồi bọ",
+  "entity.beetlebreeding.beetle": "Bọ cánh cứng",
+  "itemGroup.beetlebreeding.items": "Nuôi bọ: Vật phẩm",
+  "itemGroup.beetlebreeding.beetles": "Nuôi bọ: Bọ cánh cứng"
 }

@@ -21,5 +21,12 @@
   "item.beetlebreeding.bran": "Bran",
   "item.beetlebreeding.yeast": "Yeast",
   "item.beetlebreeding.soaked_rotten_wood": "Soaked Peeled Wood",
-  "item.beetlebreeding.debug_clock": "Test Clock (Creative)"
+  "item.beetlebreeding.debug_clock": "Test Clock (Creative)",
+  "block.beetlebreeding.fermented_fruit_trap": "Fermented Fruit Trap",
+  "block.beetlebreeding.light_trap": "High-pressure Light Trap",
+  "item.beetlebreeding.insect_net": "Insect Net",
+  "item.beetlebreeding.beetle_spawn_egg": "Beetle Spawn Egg",
+  "entity.beetlebreeding.beetle": "Beetle",
+  "itemGroup.beetlebreeding.items": "Beetle Breeding: Items",
+  "itemGroup.beetlebreeding.beetles": "Beetle Breeding: Beetles"
 }

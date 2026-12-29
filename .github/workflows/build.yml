@@ -6,6 +6,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Giải nén file zip mã nguồn (nếu có)
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -o -q "$z"; fi
+          done
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -28,6 +33,11 @@ jobs:
             gradle: '9.9.4'
     steps:
       - uses: actions/checkout@v6
+      - name: Giải nén file zip mã nguồn (nếu có)
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -o -q "$z"; fi
+          done
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

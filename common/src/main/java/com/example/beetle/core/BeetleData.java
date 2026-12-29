@@ -35,6 +35,10 @@ public final class BeetleData {
     public double diarrhea;                  // ngày còn tiêu chảy
     public double lifeLost;                  // ngày tuổi thọ bị mất
     public boolean deformed;
+    public Deformity deformity = Deformity.NONE;
+    public double stress;                    // tích luỹ ở L3..nhộng, quyết định dị tật khi vũ hoá
+    public double shockDays;                 // số ngày còn sốc vi sinh
+    public boolean gutSeeded;                // ấu trùng đã từng ở một hũ, ruột đã quen một loại mùn
     public boolean cellBroken;               // kén tự nhiên bị sập
     public boolean artificialCell;
     public boolean mandibleTied;
@@ -56,6 +60,43 @@ public final class BeetleData {
 
     public void kill(String cause) {
         if (isAlive()) { health = 0; deathCause = cause; }
+    }
+
+    /** Pha sinh lý, null nếu không phải L3. */
+    public L3Phase l3Phase() {
+        if (stage != Stage.L3) return null;
+        double p = stageDays / species.l3Days;
+        return p < L3Phase.MID_START ? L3Phase.EARLY : p < L3Phase.LATE_START ? L3Phase.MID : L3Phase.LATE;
+    }
+
+    /** Ấu trùng đang thực sự ăn mùn (mạt kỳ và sốc vi sinh thì không). */
+    public boolean isEating() {
+        return isAlive() && stage.isFeedingLarva() && shockDays <= 0 && l3Phase() != L3Phase.LATE;
+    }
+
+    public String stageLabel() {
+        L3Phase phase = l3Phase();
+        return phase == null ? stage.label : stage.label + " " + phase.label;
+    }
+
+    public void deform(Deformity d) {
+        deformity = d;
+        deformed = d != Deformity.NONE;
+    }
+
+    /**
+     * Gọi khi ấu trùng được chuyển vào một hũ. Lần vào hũ đầu tiên (L1 mới tách hoặc ấu trùng F0)
+     * và bình nấm Kinshi không bị sốc.
+     * @param acclimated mùn mới đã được trộn mùn cũ còn tốt
+     * @return true nếu bị sốc vi sinh
+     */
+    public boolean moveToSubstrate(boolean acclimated, boolean kinshi, Random r) {
+        if (!isAlive() || !stage.isFeedingLarva()) return false;
+        boolean seeded = gutSeeded;
+        gutSeeded = true;
+        if (!seeded || kinshi || acclimated || l3Phase() == L3Phase.LATE) return false;
+        shockDays = BioTime.BIO_DAYS_PER_MC_DAY * (1 + r.nextDouble()); // 1-2 ngày Minecraft
+        return true;
     }
 
     public String generationLabel() {
@@ -83,6 +124,7 @@ public final class BeetleData {
         d.stage = r.nextBoolean() ? Stage.L2 : Stage.L3;
         d.weight = max * (d.stage == Stage.L2 ? 0.08 + 0.05 * r.nextDouble() : 0.25 + 0.2 * r.nextDouble());
         d.peakWeight = d.weight;
+        d.stageDays = (d.stage == Stage.L2 ? s.l2Days : s.l3Days * L3Phase.MID_START) * r.nextDouble();
         return d;
     }
 
@@ -107,8 +149,8 @@ public final class BeetleData {
             case L3 -> 4;
             case PREPUPA -> 5;
             case PUPA -> 10000 + v;
-            case DORMANT -> 30000 + v;
-            case ADULT -> (bloodline.mutantColor ? 40000 : 20000) + v;
+            case TENERAL -> 30000 + v;
+            case DORMANT, ADULT -> (bloodline.mutantColor ? 40000 : 20000) + v;
         };
     }
 
@@ -170,6 +212,10 @@ public final class BeetleData {
         t.putDouble("Diarrhea", diarrhea);
         t.putDouble("LifeLost", lifeLost);
         t.putBoolean("Deformed", deformed);
+        t.putString("Deformity", deformity.name());
+        t.putDouble("Stress", stress);
+        t.putDouble("ShockDays", shockDays);
+        t.putBoolean("GutSeeded", gutSeeded);
         t.putBoolean("CellBroken", cellBroken);
         t.putBoolean("ArtificialCell", artificialCell);
         t.putBoolean("MandibleTied", mandibleTied);
@@ -207,6 +253,11 @@ public final class BeetleData {
         d.diarrhea = t.getDouble("Diarrhea");
         d.lifeLost = t.getDouble("LifeLost");
         d.deformed = t.getBoolean("Deformed");
+        if (t.contains("Deformity")) d.deformity = Deformity.valueOf(t.getString("Deformity"));
+        else if (d.deformed) d.deformity = Deformity.legacy(d.species, d.sex == Sex.MALE);
+        d.stress = t.getDouble("Stress");
+        d.shockDays = t.getDouble("ShockDays");
+        d.gutSeeded = t.getBoolean("GutSeeded");
         d.cellBroken = t.getBoolean("CellBroken");
         d.artificialCell = t.getBoolean("ArtificialCell");
         d.mandibleTied = t.getBoolean("MandibleTied");

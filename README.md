@@ -1,7 +1,7 @@
 # Beetle Breeding – Forge + Fabric, Minecraft 1.20.1
 
 ## Lấy file jar (làm được trên điện thoại)
-1. Tạo repo trên github.com, chọn Add file → Upload files, tải lên nguyên file `BeetleBreeding-80loai.zip`.
+1. Tạo repo trên github.com, chọn Add file → Upload files, tải lên nguyên file zip mã nguồn (CI tự giải nén; xoá zip bản cũ nếu còn).
 2. Add file → Create new file, đặt tên `.github/workflows/build.yml`, dán nội dung file `build.yml`, Commit.
 3. Vào tab Actions, đợi chạy xong, tải jar ở mục Artifacts.
 
@@ -17,6 +17,15 @@ Fabric cần cài thêm Fabric API 0.92.11+1.20.1.
   Model khối hộp kiểu voxel; túi đồ, trên tay và trong hộp dùng cùng hình và texture.
 - Sửa loài: chỉnh `tools/species.txt` (hình khối trong `tools/gen.py`, model gốc trong `tools/base/`) rồi chạy `python3 tools/gen.py` (cần Pillow).
 
+## Mới trong 3.0.0 (Giai đoạn 1)
+- L3 có 3 pha: sơ kỳ, trung kỳ (đạt đỉnh cân), mạt kỳ ngả vàng (ngừng ăn). Thêm giai đoạn bọ non.
+- Dị tật sừng/kìm/cánh tích luỹ từ nóng, khô, kén sập.
+- Bọ sống ngoài thế giới: bò, leo, bám thân cây; sinh theo rừng, rừng rậm, taiga, savanna.
+- **Vợt** bắt bọ (chuột phải vào bọ). Cầm bọ trưởng thành, **Shift + chuột phải lên khối** để thả.
+- **Bẫy trái cây:** bỏ táo, lát dưa hấu hoặc quả mọng làm mồi, đặt gần cây. Tay trống để thu bọ.
+- **Bẫy đèn:** nạp bột glowstone hoặc cấp redstone, đặt dưới trời thoáng, chạy ban đêm.
+- Sốc vi sinh và dung tích hũ tối thiểu đã có trong lõi, sẽ bật khi thêm 4 cỡ hũ ở Giai đoạn 2.
+
 ## Cách chơi
 1. **Bọ F0:** đào gỗ mục trắng mọc tự nhiên trong rừng và rừng rậm (chỉ có ở chunk mới).
    Rừng rậm ra Hercules, Caucasus, Cầu Vồng; rừng thường ra Titan.
@@ -29,8 +38,8 @@ Fabric cần cài thêm Fabric API 0.92.11+1.20.1.
    xịt ẩm vài phút một lần, sau 2–3 tuần dùng xẻng để thu trứng.
 7. **Làm mát:** tủ mát đặt cách hộp tối đa 2 block, nạp đá/tuyết (Forge nhận thêm FE, 10 FE/tick).
 
-1 ngày sinh học = 30 giây (`TICKS_PER_BIO_DAY` trong BeetleBlockEntity).
-Hercules từ trứng tới trưởng thành khoảng 6 giờ. Để thử nhanh trong Creative, dùng
+7 ngày Minecraft = 1 năm thật (xem `core/BioTime.java`), mọi mốc trong `Species` là ngày thật.
+Hercules từ trứng tới lúc ăn thạch khoảng 14 ngày Minecraft (gần 5 giờ chơi). Để thử nhanh trong Creative, dùng
 **Đồng hồ thử nghiệm** lên hộp (tua 10 ngày) và nhớ xịt ẩm giữa các lần.
 
 ## Điều khiển
@@ -43,7 +52,8 @@ Hercules từ trứng tới trưởng thành khoảng 6 giờ. Để thử nhanh
 | jelly / thạch giàu đạm / dưa hấu | ăn / ăn và đẻ nhiều hơn / gây tiêu chảy |
 | kén nhân tạo | cứu nhộng sập kén |
 
-Mọi vật phẩm nằm ở tab Creative "Tools & Utilities" và có công thức chế tạo (trừ đồng hồ thử nghiệm).
+Creative có 2 trang riêng: **Vật phẩm** và **Bọ cánh cứng** (mỗi loài: spawn egg, trứng, L3, đực, cái).
+Vật phẩm đều có công thức chế tạo (trừ đồng hồ thử nghiệm và spawn egg).
 
 ## Cấu trúc
 - common/  sinh học (core/), block, item, renderer, asset, data

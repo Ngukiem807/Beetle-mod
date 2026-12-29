@@ -93,7 +93,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
             }
             airTemp = Climate.airTemp(level, worldPosition);
             advanceDays(10);
-            say(player, "Đã tua 10 ngày.");
+            say(player, "Đã tua 10 ngày sinh học.");
         } else if (stack.is(BeetleContent.WATER_SPRAYER.get())) {
             humidity = Math.min(100, humidity + 5);
             say(player, String.format(Locale.ROOT, "Độ ẩm: %.0f%% (%s)", humidity, moistureName()));
@@ -131,9 +131,10 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         boolean fed = false;
         for (BeetleData b : beetles) {
             if (!b.isAlive()) continue;
-            if (b.stage == Stage.DORMANT) {
+            if (b.stage == Stage.DORMANT || b.stage == Stage.TENERAL) {
                 BiologySimulator.disturbDormant(b, rng);
-                say(player, "Bọ đang ngủ đông bị stress!");
+                BiologySimulator.disturbTeneral(b, rng);
+                say(player, b.stage == Stage.DORMANT ? "Bọ đang ngủ đông bị stress!" : "Bọ non còn mềm, chưa ăn được.");
                 fed = true;
             } else if (b.stage == Stage.ADULT) {
                 b.jellyStock += 5;
@@ -166,7 +167,8 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     protected int extractIndex() { return beetles.size() - 1; }
 
     protected void onExtract(BeetleData b) {
-        if (b.stage == Stage.DORMANT) BiologySimulator.disturbDormant(b, rng);
+        BiologySimulator.disturbDormant(b, rng);
+        BiologySimulator.disturbTeneral(b, rng);
         BiologySimulator.collapseCell(b, rng); // chỉ tác động lên nhộng/tiền nhộng
         b.mandibleTied = false;
     }
@@ -200,7 +202,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         for (BeetleData b : beetles) {
             if ((b.stage.isFeedingLarva() || b.stage == Stage.PREPUPA) && shown < 6) {
                 say(player, String.format(Locale.ROOT, "%s %s: %.1f g (đỉnh %.1f g)",
-                        b.species.latin, b.stage, b.weight, b.peakWeight));
+                        b.species.latin, b.stageLabel(), b.weight, b.peakWeight));
                 shown++;
             }
         }
@@ -213,7 +215,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
             if (b.stage != Stage.ADULT) continue;
             say(player, String.format(Locale.ROOT, "%s %s: %.1f mm, %s, %s%s",
                     b.species.latin, b.sex == BeetleData.Sex.MALE ? "♂" : "♀", b.sizeMm,
-                    b.generationLabel(), b.bloodline.label, b.deformed ? " (dị tật)" : ""));
+                    b.generationLabel(), b.bloodline.label, b.deformed ? " (" + b.deformity.label + ")" : ""));
             any = true;
         }
         if (!any) say(player, "Chưa có bọ trưởng thành đã cứng vỏ để đo.");
@@ -228,13 +230,15 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
             if (!b.isAlive()) { say(player, "✖ " + b.species.latin + ": " + b.deathCause); continue; }
             int bars = (int) (progress(b) * 10);
             String extra = b.cellBroken && !b.artificialCell ? " | KÉN SẬP!" : "";
+            if (b.shockDays > 0) extra += " | SỐC VI SINH";
+            if (b.deformed) extra += " | " + b.deformity.label;
             if (b.stage == Stage.ADULT) {
                 extra += String.format(Locale.ROOT, " | jelly %.0f/7 ngày", Math.min(7, b.jellyDays));
                 if (b.sire != null) extra += " | đã giao phối, còn " + b.eggsLeft + " trứng";
                 if (b.mandibleTied) extra += " | đã buộc kìm";
             }
             say(player, String.format(Locale.ROOT, "%s %s [%s%s] %s | HP %.0f%s",
-                    b.stage, b.sex == BeetleData.Sex.MALE ? "♂" : "♀",
+                    b.stageLabel(), b.sex == BeetleData.Sex.MALE ? "♂" : "♀",
                     "■".repeat(bars), "□".repeat(10 - bars), b.species.latin, b.health, extra));
         }
         if (eggs > 0) say(player, "Trứng: " + eggs);
@@ -244,7 +248,8 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         Species s = b.species;
         double need = switch (b.stage) {
             case EGG -> s.eggDays; case L1 -> s.l1Days; case L2 -> s.l2Days; case L3 -> s.l3Days;
-            case PREPUPA -> s.prepupaDays; case PUPA -> s.pupaDays; case DORMANT -> s.dormancyDays;
+            case PREPUPA -> s.prepupaDays; case PUPA -> s.pupaDays; case TENERAL -> s.teneralDays;
+            case DORMANT -> s.dormancyDays;
             case ADULT -> s.adultDays;
         };
         double done = b.stage == Stage.ADULT ? b.adultDays + b.lifeLost : b.stageDays;

@@ -1,14 +1,24 @@
 package com.example.beetle.forge;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.item.BeetleSpawnEggs;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -16,6 +26,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 @Mod(BeetleContent.ID)
@@ -26,6 +37,10 @@ public class BeetleForge implements BeetleContent.Registrar {
             DeferredRegister.create(ForgeRegistries.ITEMS, BeetleContent.ID);
     private final DeferredRegister<BlockEntityType<?>> blockEntities =
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, BeetleContent.ID);
+    private final DeferredRegister<EntityType<?>> entities =
+            DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BeetleContent.ID);
+    private final DeferredRegister<CreativeModeTab> tabs =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BeetleContent.ID);
 
     public BeetleForge() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -33,7 +48,10 @@ public class BeetleForge implements BeetleContent.Registrar {
         blocks.register(bus);
         items.register(bus);
         blockEntities.register(bus);
-        bus.addListener(this::creativeTab);
+        entities.register(bus);
+        tabs.register(bus);
+        bus.addListener(this::attributes);
+        bus.addListener(this::spawnPlacements);
     }
 
     @Override
@@ -53,9 +71,38 @@ public class BeetleForge implements BeetleContent.Registrar {
                 () -> BlockEntityType.Builder.<T>of(factory::apply, block.get()).build(null));
     }
 
-    private void creativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            BeetleContent.creativeStacks().forEach(event::accept);
-        }
+    @Override
+    public Supplier<EntityType<BeetleEntity>> entity(String name, Supplier<EntityType<BeetleEntity>> factory) {
+        return entities.register(name, factory);
+    }
+
+    @Override
+    public Supplier<Item> spawnEgg(String name, Supplier<EntityType<BeetleEntity>> type, int background, int spots) {
+        return items.register(name, () -> new ForgeSpawnEggItem(type, background, spots, new Item.Properties()) {
+            @Override
+            public Component getName(ItemStack stack) {
+                return BeetleSpawnEggs.name(stack, super.getName(stack));
+            }
+        });
+    }
+
+    @Override
+    public void creativeTab(String name, Component title, Supplier<ItemStack> icon,
+                            Consumer<CreativeModeTab.Output> filler) {
+        tabs.register(name, () -> CreativeModeTab.builder()
+                .title(title)
+                .icon(icon)
+                .displayItems((parameters, output) -> filler.accept(output))
+                .build());
+    }
+
+    private void attributes(EntityAttributeCreationEvent event) {
+        event.put(BeetleContent.BEETLE_ENTITY.get(), BeetleEntity.createAttributes().build());
+    }
+
+    private void spawnPlacements(SpawnPlacementRegisterEvent event) {
+        event.register(BeetleContent.BEETLE_ENTITY.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BeetleEntity::checkSpawn,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 }

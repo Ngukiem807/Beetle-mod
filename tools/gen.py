@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sinh Species.java, rig 3D, icon item và ảnh xem trước từ species.txt. Chạy: python3 tools/gen.py"""
-import json, math, random, shutil, pathlib
+import json, math, random, shutil, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -11,24 +11,43 @@ rows = [l.rstrip("\n").split("|") for l in (ROOT / "tools/species.txt").read_tex
 assert len(rows) == 80 and len({r[0] for r in rows}) == 80 and len({r[1] for r in rows}) == 80
 
 # ---------------- Species.java ----------------
+def clamp(v, lo, hi): return max(lo, min(hi, v))
+
+def min_jar(sid, latin, fam, w):
+    """Dung tích hũ tối thiểu cho L3 (ml)."""
+    if fam == "D": return 3200 if w >= 80 else 1400 if w >= 30 else 800
+    if fam == "L": return 1400 if w >= 35 or latin.startswith("Lucanus") or sid == "GIRAFFA" else 800
+    return 3200 if w >= 80 else 1400 if w >= 40 else 800
+
 def java_row(r):
     i, latin, vi, fam, diet, temp, w, mn, mx, fmx, larva, adult, biome = r[:13]
     w, larva, adult = float(w), float(larva), float(adult)
     lo, hi = temp.split(",")
-    d = larva * 30
-    egg, pre, pupa, dorm = {"D": (30, 30, 65, 45), "L": (25, 22, 40, 50), "C": (18, 15, 32, 16)}[fam]
+    # Mọi mốc là NGÀY THẬT (trong game: 7 ngày Minecraft = 365 ngày thật)
+    total = round(larva*30)
+    l1 = clamp(round(total*.10), 14, 35)
+    l2 = clamp(round(total*.17), 21, 60)
+    l3 = total - l1 - l2
+    big = w >= 60
+    egg = {"D": 28 if big else 24, "L": 21, "C": 14}[fam]
+    pre = {"D": 28 if big else 21, "L": 21, "C": 14}[fam]
+    pupa = {"D": 56 if big else 45, "L": 42 if w >= 30 else 35, "C": 35 if w >= 20 else 28}[fam]
+    teneral = {"D": 14, "L": 14 if w >= 20 else 10, "C": 7}[fam]
+    dorm = {"D": 60 if big else 45, "L": 90 if adult >= 18 else 60, "C": 30}[fam]
+    jar = min_jar(i, latin, fam, w)
     humid = {"D": (60, 78), "L": (55, 72), "C": (58, 72)}[fam]
     fw = w * {"D": .55, "L": .5, "C": .7}[fam]
     cannibal = fam != "C" or i in ("GOLIATUS", "ORIENTALIS", "TORQUATA")
     diet = {"F": "FLAKE", "W": "KINSHI_OR_WOOD", "K": "KINSHI_OR_FLAKE"}[diet]
     fam_j = {"D": "DYNASTINAE", "L": "LUCANIDAE", "C": "CETONIINAE"}[fam]
     return (f'    {i}("{latin}", "{vi}", Family.{fam_j}, Diet.{diet}, {lo}, {hi}, {humid[0]}, {humid[1]},\n'
-            f'        {round(w*.4,1)}, {w}, {mn}, {mx}, {round(fw,1)}, {fmx}, {egg}, {round(d*.09)}, {round(d*.12)}, {round(d*.79)}, '
-            f'{pre}, {pupa}, {dorm}, {round(adult*30)}, {str(cannibal).lower()}, {str(biome=="J").lower()}, {str("m" in r[17]).lower()})')
+            f'        {round(w*.4,1)}, {w}, {mn}, {mx}, {round(fw,1)}, {fmx}, {egg}, {l1}, {l2}, {l3}, '
+            f'{pre}, {pupa}, {teneral}, {dorm}, {round(adult*30)}, {jar}, '
+            f'{str(cannibal).lower()}, {str(biome=="J").lower()}, {str("m" in r[17]).lower()})')
 
 JAVA.write_text('''package com.example.beetle.core;
 
-/** SINH TỰ ĐỘNG bởi tools/gen.py từ tools/species.txt. Trọng lượng = gram, size = mm, thời gian = "ngày sinh học". */
+/** SINH TỰ ĐỘNG bởi tools/gen.py từ tools/species.txt. Trọng lượng = gram, size = mm, thời gian = ngày thật (xem BioTime). */
 public enum Species {
 ''' + ",\n".join(java_row(r) for r in rows) + ''';
 
@@ -40,26 +59,32 @@ public enum Species {
     public final Diet diet;
     public final double tempLo, tempHi, humidLo, humidHi;
     public final double maleMinW, maleMaxW, maleMinMm, maleMaxMm, femaleMaxW, femaleMaxMm;
-    public final int eggDays, l1Days, l2Days, l3Days, prepupaDays, pupaDays, dormancyDays, adultDays;
+    public final int eggDays, l1Days, l2Days, l3Days, prepupaDays, pupaDays, teneralDays, dormancyDays, adultDays;
+    /** Dung tích hũ tối thiểu cho ấu trùng L3 (ml). */
+    public final int minJarMl;
     public final boolean cannibal, jungle, metallic;
 
     Species(String latin, String vi, Family family, Diet diet, double tempLo, double tempHi, double humidLo, double humidHi,
             double maleMinW, double maleMaxW, double maleMinMm, double maleMaxMm, double femaleMaxW, double femaleMaxMm,
             int eggDays, int l1Days, int l2Days, int l3Days, int prepupaDays, int pupaDays,
-            int dormancyDays, int adultDays, boolean cannibal, boolean jungle, boolean metallic) {
+            int teneralDays, int dormancyDays, int adultDays, int minJarMl,
+            boolean cannibal, boolean jungle, boolean metallic) {
         this.latin = latin; this.vi = vi; this.family = family; this.diet = diet;
         this.tempLo = tempLo; this.tempHi = tempHi; this.humidLo = humidLo; this.humidHi = humidHi;
         this.maleMinW = maleMinW; this.maleMaxW = maleMaxW; this.maleMinMm = maleMinMm; this.maleMaxMm = maleMaxMm;
         this.femaleMaxW = femaleMaxW; this.femaleMaxMm = femaleMaxMm;
         this.eggDays = eggDays; this.l1Days = l1Days; this.l2Days = l2Days; this.l3Days = l3Days;
         this.prepupaDays = prepupaDays; this.pupaDays = pupaDays;
-        this.dormancyDays = dormancyDays; this.adultDays = adultDays;
+        this.teneralDays = teneralDays; this.dormancyDays = dormancyDays; this.adultDays = adultDays;
+        this.minJarMl = minJarMl;
         this.cannibal = cannibal; this.jungle = jungle; this.metallic = metallic;
     }
 
     public boolean isStag() { return family == Family.LUCANIDAE; }
     /** Kẹp kìm đẻ trong gỗ mục; nhóm đẻ trong mùn (Lucanus, Odontolabis...) thì không cần. */
     public boolean needsWood() { return isStag() && diet != Diet.FLAKE; }
+    /** Con đực có sừng hoặc kìm lớn. */
+    public boolean hasWeapon() { return this != RUCKERI && this != MARGINATA && this != SPECIOSA; }
 }
 ''', "utf-8")
 
@@ -281,6 +306,7 @@ def iso(boxes, texs, W, Hh):
     return img.resize((W, Hh), Image.LANCZOS)
 
 def main():
+    if "--species-only" in sys.argv: return
     rigs, texdir, modeldir = RES/"rigs", RES/"textures/item/beetle", RES/"models/item/beetle"
     for p in (rigs, texdir, modeldir):
         shutil.rmtree(p, ignore_errors=True); p.mkdir(parents=True)
