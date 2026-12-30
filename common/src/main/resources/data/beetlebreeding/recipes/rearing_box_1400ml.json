@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "beetlebreeding:rearing_box"
+  },
+  {
+   "item": "minecraft:glass"
+  },
+  {
+   "item": "minecraft:glass"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:rearing_box_1400ml",
+  "count": 1
+ }
+}

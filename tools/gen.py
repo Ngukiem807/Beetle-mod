@@ -265,6 +265,8 @@ def rig_parts(boxes, keys, stag, wings=True):
             part("leg", i, pv(x1 if cx < 8 else x0, 1.5, z0+.5))["b"].append(to_rig(bx, k))
         elif stag and z1 <= 3.5 and abs(cx-8) > .5:
             part("mand", side, pv(cx, (y0+y1)/2, 2.5))["b"].append(to_rig(bx, k))
+        elif not stag and y0 > 1.6 and z1 <= 8.01:
+            part("horn", 0, pv(8, 3.5, 4.5))["b"].append(to_rig(bx, k))
         elif z0 >= 7.99 and x1-x0 > 3 and wings:
             top = max(top, y1)
             half = (x1-x0)/2
@@ -275,6 +277,12 @@ def rig_parts(boxes, keys, stag, wings=True):
     if wings and ("ely", 0) in parts:
         for side, (a, b) in enumerate(((8, 11.5), (4.5, 8))):
             part("wing", side, pv(8, top-.5, 8.5))["b"].append(to_rig([a,top-.75,8.5,b,top-.5,16], len(keys)))
+    # mắt: hai khối nhỏ ở hai bên đầu (màu do gene quyết định khi vẽ)
+    heads = [b for b in boxes if 2.4 <= b[2] <= 3.1 and b[5] <= 5.1 and b[1] <= 1.6 and b[3]-b[0] >= 2.5]
+    if wings and heads:
+        x0,y0,z0,x1,y1,z1 = heads[0][:6]
+        for side, (a, b) in enumerate(((x1-.3, x1+.3), (x0-.3, x0+.3))):
+            part("eye", side, pv((a+b)/2, y1-.8, z0+.5))["b"].append(to_rig([a,y1-1.25,z0+.1,b,y1-.35,z0+1], 0))
     return list(parts.values())
 
 # ---------------- Ảnh xem trước (chiếu isometric) ----------------

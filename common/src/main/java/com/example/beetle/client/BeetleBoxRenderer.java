@@ -2,6 +2,8 @@ package com.example.beetle.client;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
+import com.example.beetle.block.JarBlock;
+import com.example.beetle.block.PupalCellBlockEntity;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.L3Phase;
 import com.example.beetle.core.Species;
@@ -27,31 +29,44 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
     @Override
     public void render(BeetleContainerBlockEntity be, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light, int overlay) {
-        float top = be.soilHeight();
+        float[] inner = be.getBlockState().getBlock() instanceof JarBlock jar ? jar.inner() : null;
+        boolean tray = be instanceof PupalCellBlockEntity;
+        float top = tray ? 2.2f / 16 : be.soilHeight();
         BlockState soil = be.soilState();
-        if (soil != null) cube(pose, buffers, soil, 0.06f, 0.01f, 0.06f, 0.88f, top, 0.88f, light, overlay);
+        if (soil != null) {
+            if (inner == null) {
+                cube(pose, buffers, soil, 0.06f, 0.01f, 0.06f, 0.88f, top, 0.88f, light, overlay);
+            } else {
+                cube(pose, buffers, soil, inner[0] / 16 + 0.005f, 0.07f, inner[1] / 16 + 0.005f,
+                        (inner[2] - inner[0]) / 16 - 0.01f, Math.max(0.02f, top - 0.07f),
+                        (inner[3] - inner[1]) / 16 - 0.01f, light, overlay);
+            }
+        }
         if (be.hasWood()) {
             BlockState wood = BeetleContent.ROTTEN_WOOD.get().defaultBlockState();
             cube(pose, buffers, wood, 0.15f, top - 0.1f, 0.35f, 0.7f, 0.2f, 0.25f, light, overlay);
         }
-
         List<BeetleData> list = be.beetles();
         float time = be.getLevel() == null ? 0 : (be.getLevel().getGameTime() % 72000L) + partialTick;
+        boolean single = inner != null || tray;
         for (int i = 0; i < Math.min(list.size(), 16); i++) {
             BeetleData b = list.get(i);
-            // 4 con đầu vào 4 góc, còn lại (trứng) xếp thành lưới
-            float x = i < 4 ? SLOTS[i][0] : 0.18f + (i % 4) * 0.21f;
-            float z = i < 4 ? SLOTS[i][1] : 0.18f + ((i / 4) - 1) * 0.3f;
+            // hũ và khay: một con ở giữa; hộp: 4 con đầu vào 4 góc, còn lại (trứng) xếp lưới
+            float x = single ? 0.5f : i < 4 ? SLOTS[i][0] : 0.18f + (i % 4) * 0.21f;
+            float z = single ? 0.5f : i < 4 ? SLOTS[i][1] : 0.18f + ((i / 4) - 1) * 0.3f;
             float y = top + 0.01f;
-            if (b.stage.isFeedingLarva()) tunnel(pose, buffers, x, top, z, light, overlay);
-            if (b.stage == Stage.PREPUPA || b.stage == Stage.PUPA) cell(pose, buffers, b, x, top, z, light, overlay);
-            if (b.stage == Stage.TENERAL || b.stage == Stage.DORMANT) y -= 0.03f;
-            beetle(b, time, x, y, z, pose, buffers, light, overlay);
+            if (!single && b.stage.isFeedingLarva()) tunnel(pose, buffers, x, top, z, light, overlay);
+            if (!tray && (b.stage == Stage.PREPUPA || b.stage == Stage.PUPA)) {
+                cell(pose, buffers, b, x, top, z, light, overlay);
+            }
+            if (!tray && (b.stage == Stage.TENERAL || b.stage == Stage.DORMANT)) y -= 0.03f;
+            float room = inner == null ? 1 : Math.min(1.15f, (inner[2] - inner[0]) / 9);
+            beetle(b, time, x, y, z, room, !single, pose, buffers, light, overlay);
         }
     }
 
-    private static void beetle(BeetleData b, float time, float x, float y, float z, PoseStack pose,
-                               MultiBufferSource buffers, int light, int overlay) {
+    private static void beetle(BeetleData b, float time, float x, float y, float z, float room, boolean roam,
+                               PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         Species s = b.species;
         boolean male = b.sex == BeetleData.Sex.MALE;
         boolean alive = b.isAlive();
@@ -61,6 +76,7 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
         float walk = 0, gait = 0, open = 0, scale;
         String rig = s.name().toLowerCase(Locale.ROOT) + (male ? "_m" : "_f");
         String variant;
+        BeetleLook look = BeetleLook.PLAIN;
         boolean metallic = false;
 
         switch (b.stage) {
@@ -74,21 +90,22 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
                 // L3 mạt kỳ ngả vàng kem như tiền nhộng
                 variant = b.l3Phase() == L3Phase.LATE ? "prepupa" : b.stage.name().toLowerCase(Locale.ROOT);
                 double max = male ? s.maleMaxW : s.femaleMaxW;
-                scale = 0.2f + 0.36f * (float) Math.cbrt(Math.min(1, b.weight / max));
+                scale = (0.2f + 0.36f * (float) Math.cbrt(Math.min(1.3, b.weight / max))) * room;
                 walk = !alive || b.shockDays > 0 ? 0 : b.stage == Stage.PREPUPA ? 0.2f : 1;
+                if (roam) walk *= 0.7f;
+                else heading += time * 0.15f; // xoay nhẹ trong hũ
             }
             default -> {
                 double max = male ? s.maleMaxMm : s.femaleMaxMm;
                 double mm = b.sizeMm > 0 ? b.sizeMm : max * 0.7; // nhộng chưa có số đo
-                scale = 0.2f + 0.18f * (float) Math.min(1, mm / 180);
+                scale = (0.2f + 0.18f * (float) Math.min(1, mm / 180)) * room;
                 if (b.stage == Stage.PUPA) {
                     variant = "pupa";
-                } else if (b.stage == Stage.TENERAL) {
-                    variant = "teneral";
                 } else {
-                    variant = b.bloodline.mutantColor ? "mutant" : "adult";
-                    metallic = s.metallic || b.bloodline.mutantColor;
-                    if (alive && b.stage == Stage.ADULT) { // ngủ đông nằm yên; trưởng thành bò vòng nhỏ
+                    variant = BeetleLook.variant(b);
+                    look = BeetleLook.of(b);
+                    metallic = s.metallic || b.mutantColor();
+                    if (alive && b.stage == Stage.ADULT && roam) { // ngủ đông nằm yên; trưởng thành bò vòng nhỏ
                         double theta = 0.025 * (time + Math.sin(0.04 * time + phase) / 0.04) + phase;
                         x += (float) (0.05 * Math.cos(theta));
                         z += (float) (0.05 * Math.sin(theta));
@@ -115,7 +132,7 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
         }
         pose.scale(scale, scale, scale);
         BeetleRig.get(rig).render(pose, buffers, light, overlay,
-                new BeetleRig.Anim(time, walk, gait, open, !alive, metallic), variant);
+                new BeetleRig.Anim(time, walk, gait, open, !alive, metallic), variant, look);
         pose.popPose();
     }
 
@@ -141,8 +158,8 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
         }
     }
 
-    private static void cube(PoseStack pose, MultiBufferSource buffers, BlockState state,
-                             float x, float y, float z, float sx, float sy, float sz, int light, int overlay) {
+    static void cube(PoseStack pose, MultiBufferSource buffers, BlockState state,
+                     float x, float y, float z, float sx, float sy, float sz, int light, int overlay) {
         pose.pushPose();
         pose.translate(x, y, z);
         pose.scale(sx, sy, sz);

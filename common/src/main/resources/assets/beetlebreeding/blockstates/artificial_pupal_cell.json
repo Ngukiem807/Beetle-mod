@@ -1,0 +1,22 @@
+{
+ "variants": {
+  "carve=0": {
+   "model": "beetlebreeding:block/pupal_cell_empty"
+  },
+  "carve=1": {
+   "model": "beetlebreeding:block/pupal_cell_raw_foam"
+  },
+  "carve=2": {
+   "model": "beetlebreeding:block/pupal_cell_carving_1"
+  },
+  "carve=3": {
+   "model": "beetlebreeding:block/pupal_cell_carving_2"
+  },
+  "carve=4": {
+   "model": "beetlebreeding:block/pupal_cell_carved_dry"
+  },
+  "carve=5": {
+   "model": "beetlebreeding:block/pupal_cell_carved_moist"
+  }
+ }
+}

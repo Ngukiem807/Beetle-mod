@@ -2,7 +2,6 @@ package com.example.beetle.client;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
-import com.example.beetle.core.Stage;
 import com.example.beetle.entity.BeetleEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -32,13 +31,15 @@ public class BeetleEntityRenderer extends EntityRenderer<BeetleEntity> {
         if (b != null) {
             boolean male = b.sex == BeetleData.Sex.MALE;
             String rig = b.species.name().toLowerCase(Locale.ROOT) + (male ? "_m" : "_f");
-            boolean mutant = b.bloodline.mutantColor;
-            String variant = b.stage == Stage.TENERAL ? "teneral" : mutant ? "mutant" : "adult";
+            boolean mutant = b.mutantColor();
+            String variant = BeetleLook.variant(b);
+            BeetleLook look = BeetleLook.of(b);
             double mm = b.sizeMm > 0 ? b.sizeMm : 40;
-            float scale = 0.3f + 0.55f * (float) Math.min(1, mm / 180);
+            // Tỉ lệ thật giữa các con: 180 mm dài đúng 1 khối
+            float scale = (float) Math.max(0.14, mm / 180) / BeetleRig.get(rig).length();
 
             boolean climbing = entity.isClimbing();
-            float open = !entity.onGround() && !climbing && !entity.isInWater() ? 1 : 0;
+            float open = entity.isFlying() || !entity.onGround() && !climbing && !entity.isInWater() ? 1 : 0;
             float walk = Math.min(1, entity.walkAnimation.speed(partialTick) * 4);
             float gait = entity.walkAnimation.position(partialTick) * 2.5f;
 
@@ -53,7 +54,7 @@ public class BeetleEntityRenderer extends EntityRenderer<BeetleEntity> {
                     OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(entity.hurtTime > 0)),
                     new BeetleRig.Anim(entity.tickCount + partialTick, walk, gait, open,
                             entity.isDeadOrDying(), b.species.metallic || mutant),
-                    variant);
+                    variant, look);
             pose.popPose();
         }
         super.render(entity, yaw, partialTick, pose, buffers, light);

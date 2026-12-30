@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "minecraft:bone_meal"
+  },
+  {
+   "item": "minecraft:charcoal"
+  },
+  {
+   "item": "minecraft:glass_bottle"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:mite_treatment",
+  "count": 2
+ }
+}

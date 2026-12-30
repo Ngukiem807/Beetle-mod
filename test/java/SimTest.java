@@ -13,7 +13,7 @@ public class SimTest {
         Random r = new Random(1);
         for (Species s : Species.values()) {
             BeetleData b = BeetleData.wild(s, r);
-            b.sex = BeetleData.Sex.MALE; b.bloodline = Bloodline.COMMON;
+            b.sex = BeetleData.Sex.MALE; b.genome = Genome.average();
             double t = (s.tempLo + s.tempHi) / 2, h = 67;
             Environment e = new Environment(t, t, h, 1, s.needsWood());
             int total = s.eggDays + s.l1Days + s.l2Days + s.l3Days + s.prepupaDays + s.pupaDays
@@ -90,7 +90,7 @@ public class SimTest {
         for (Species s : Species.values()) for (BeetleData.Sex x : BeetleData.Sex.values())
             for (Stage st : new Stage[]{Stage.PUPA, Stage.TENERAL, Stage.ADULT}) {
                 BeetleData d = new BeetleData(); d.species = s; d.sex = x; d.stage = st; ids.add(d.modelId());
-                d.bloodline = Bloodline.COLOR_MUTANT; ids.add(d.modelId());
+                d.genome = Genome.average().with(Genome.Color.MUTANT); ids.add(d.modelId());
             }
         check(Species.values().length == 80, "đủ 80 loài");
         check(ids.size() == 640, "mã model không trùng");
@@ -100,6 +100,7 @@ public class SimTest {
         check(!bag.isAlive(), "bọ trong túi vẫn già đi");
 
         newFeatures(r);
+        phaseTwo(r);
     }
     static void newFeatures(Random r) {
         check(Math.round(365 * BioTime.TICKS_PER_BIO_DAY) == 7 * 24000, "7 ngày Minecraft = 365 ngày thật");
@@ -189,6 +190,119 @@ public class SimTest {
         check(Habitat.pick(Habitat.Zone.COOL, s -> s.family == Species.Family.CETONIINAE, r) == null,
                 "vùng lạnh không có bọ hoa");
     }
+    static void phaseTwo(Random r) {
+        // Di truyền
+        Genome g = Genome.wild(r);
+        check(Genome.decode(g.encode()).encode().equals(g.encode()), "mã gene lưu/đọc");
+        Genome red = Genome.average().with(Genome.Eye.RED), black = Genome.average();
+        Genome f1 = Genome.cross(red, black, new Random(3));
+        check(f1.eye() == Genome.Eye.BLACK && f1.carried().contains("mắt Đỏ"), "F1 mang gene mắt đỏ lặn");
+        int reds = 0;
+        for (int i = 0; i < 2000; i++) if (Genome.cross(f1, f1, r).eye() == Genome.Eye.RED) reds++;
+        check(reds > 400 && reds < 600, "F2 phân ly mắt đỏ khoảng 1/4 (" + reds + "/2000)");
+
+        // Chọn giống nhiều đời thì tiềm năng size tăng
+        java.util.List<Genome> pool = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) pool.add(Genome.wild(r));
+        double start = pool.stream().mapToDouble(Genome::sizeScore).average().orElse(0);
+        for (int gen = 0; gen < 10; gen++) {
+            pool.sort((x, y) -> Double.compare(y.sizeScore(), x.sizeScore()));
+            java.util.List<Genome> next = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++) next.add(Genome.cross(pool.get(r.nextInt(4)), pool.get(r.nextInt(4)), r));
+            pool = next;
+        }
+        double end = pool.stream().mapToDouble(Genome::sizeScore).average().orElse(0);
+        check(end > start + 0.25, String.format("chọn giống tăng size %.2f -> %.2f", start, end));
+
+        // Chiều dài nằm trong khoảng thực tế của mọi loài
+        for (Species s : Species.values()) {
+            BeetleData big = sized(s, Genome.average().withSize(2).withBuild(2).withHorn(4), s.maleMaxW * 1.5, r);
+            BeetleData tiny = sized(s, Genome.average().withSize(0), s.maleMaxW * 0.15, r);
+            check0(big.sizeMm <= s.maleMaxMm * 1.016 && big.sizeMm >= s.maleMaxMm * 0.96, s + " chạm kỷ lục " + big.sizeMm);
+            check0(tiny.sizeMm >= s.maleMinMm * 0.9 && tiny.sizeMm <= s.maleMinMm * 1.12, s + " cỡ nhỏ nhất " + tiny.sizeMm);
+            check0(SizeModel.rank(big).equals("S") && SizeModel.rank(tiny).equals("C"), s + " xếp hạng");
+            check0(!s.hasWeapon() || SizeModel.weaponScale(big) > 1.6 * SizeModel.weaponScale(tiny), s + " sừng tỉ lệ size");
+        }
+        check(true, "80 loài: size trong khoảng thực tế, sừng tăng theo size");
+
+        // Ép size bằng nhiệt: mát thì to hơn nhưng lâu hơn
+        double[] cool = rearL3(Species.HERCULES, 20.3, Vessel.Substrate.FLAKE);
+        double[] warm = rearL3(Species.HERCULES, 23.8, Vessel.Substrate.FLAKE);
+        double[] rich = rearL3(Species.HERCULES, 20.3, Vessel.Substrate.SUPER_FLAKE);
+        check(cool[0] > warm[0] * 1.05, String.format("mát to hơn: %.0f g / %.0f g", cool[0], warm[0]));
+        check(cool[1] > warm[1], String.format("mát lâu hơn: %.0f / %.0f ngày", cool[1], warm[1]));
+        check(rich[0] > cool[0] * 1.02, "Super Flake to hơn");
+
+        // Hũ nuôi
+        Vessel jar = new Vessel(Vessel.Kind.JAR, 800);
+        BeetleData l = larva(Stage.L2);
+        l.gutSeeded = true;
+        check(jar.reject(l) != null, "hũ chưa có mùn thì không nhận");
+        jar.fill(Vessel.Substrate.FLAKE, 22, r);
+        check(jar.reject(l) == null && jar.insert(l, r), "chuyển sang mùn mới 100% thì sốc");
+        check(jar.reject(larva(Stage.L1)) != null, "mỗi hũ một con");
+        jar.beetles.remove(l);
+        jar.removed(l);
+        l.shockDays = 0;
+        check(!jar.insert(l, r), "bỏ lại đúng hũ cũ thì không sốc");
+        Vessel fresh = new Vessel(Vessel.Kind.JAR, 1400);
+        fresh.fill(Vessel.Substrate.FLAKE, 22, r);
+        check(fresh.acclimate(), "trộn mùn cũ");
+        jar.beetles.remove(l);
+        check(!fresh.insert(l, r), "hũ đã cấy vi sinh thì không sốc");
+        Vessel kinshi = new Vessel(Vessel.Kind.KINSHI, 800);
+        check(kinshi.reject(larva(Stage.L1)) != null, "Kinshi chưa khoét lỗ");
+
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        fresh.save(tag);
+        Vessel again = new Vessel(Vessel.Kind.JAR, 1400);
+        again.load(tag);
+        check(again.acclimated && again.substrate == Vessel.Substrate.FLAKE, "lưu/đọc trạng thái hũ");
+        double h = again.humidity, h2 = fresh.humidity;
+        again.tick(22, 75, 20, r);
+        fresh.tick(22, Double.NaN, 20, r);
+        check(h - again.humidity < h2 - fresh.humidity, "tủ có mút ẩm thì giữ ẩm tốt hơn");
+
+        // Khay kén
+        Vessel cell = new Vessel(Vessel.Kind.CELL, 0);
+        BeetleData pupa = larva(Stage.PUPA);
+        check(cell.reject(pupa) != null, "chưa khoét thì không nhận nhộng");
+        cell.carve = Vessel.CARVED;
+        check(cell.reject(pupa) == null, "khoét xong nhận nhộng");
+        cell.insert(pupa, r);
+        cell.tick(22, Double.NaN, 1, r);
+        for (int i = 0; i < 30; i++) cell.tick(22, Double.NaN, 1, r);
+        check(pupa.stress > 0.3, "khay khô gây căng thẳng");
+    }
+
+    static BeetleData sized(Species s, Genome g, double weight, Random r) {
+        BeetleData d = new BeetleData();
+        d.species = s;
+        d.genome = g;
+        d.stage = Stage.ADULT;
+        d.peakWeight = d.weight = weight;
+        d.sizeMm = SizeModel.length(d, r);
+        return d;
+    }
+
+    /** Nuôi từ đầu L3 tới tiền nhộng trong hũ 3200ml. @return {cân đỉnh, số ngày} */
+    static double[] rearL3(Species s, double temp, Vessel.Substrate soil) {
+        Random r = new Random(7);
+        BeetleData d = larva(Stage.L3);
+        Vessel jar = new Vessel(Vessel.Kind.JAR, 3200);
+        jar.fill(soil, temp, r);
+        jar.acclimate();
+        jar.insert(d, r);
+        int days = 0;
+        while (d.isAlive() && d.stage == Stage.L3 && days < 2000) {
+            jar.addWater(68 - jar.humidity);
+            if (jar.food < 0.3) jar.fill(soil, temp, r);
+            jar.tick(temp, Double.NaN, 1, r);
+            days++;
+        }
+        return new double[]{d.peakWeight, days};
+    }
+
     static BeetleData larva(Stage st) {
         BeetleData d = new BeetleData();
         d.stage = st;

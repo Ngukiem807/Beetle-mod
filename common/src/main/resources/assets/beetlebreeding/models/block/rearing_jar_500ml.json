@@ -1,0 +1,301 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "particle": "minecraft:block/white_stained_glass",
+  "base": "minecraft:block/white_stained_glass",
+  "glass": "minecraft:block/glass",
+  "lid": "minecraft:block/white_concrete",
+  "hole": "minecraft:block/black_concrete"
+ },
+ "elements": [
+  {
+   "from": [
+    4.5,
+    0,
+    4.5
+   ],
+   "to": [
+    11.5,
+    1,
+    11.5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#base"
+    },
+    "south": {
+     "texture": "#base"
+    },
+    "east": {
+     "texture": "#base"
+    },
+    "west": {
+     "texture": "#base"
+    },
+    "up": {
+     "texture": "#base"
+    },
+    "down": {
+     "texture": "#base"
+    }
+   }
+  },
+  {
+   "from": [
+    4.75,
+    1,
+    4.75
+   ],
+   "to": [
+    11.25,
+    8,
+    5
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass"
+    },
+    "south": {
+     "texture": "#glass"
+    },
+    "east": {
+     "texture": "#glass"
+    },
+    "west": {
+     "texture": "#glass"
+    },
+    "up": {
+     "texture": "#glass"
+    },
+    "down": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    4.75,
+    1,
+    11
+   ],
+   "to": [
+    11.25,
+    8,
+    11.25
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass"
+    },
+    "south": {
+     "texture": "#glass"
+    },
+    "east": {
+     "texture": "#glass"
+    },
+    "west": {
+     "texture": "#glass"
+    },
+    "up": {
+     "texture": "#glass"
+    },
+    "down": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    4.75,
+    1,
+    5
+   ],
+   "to": [
+    5,
+    8,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass"
+    },
+    "south": {
+     "texture": "#glass"
+    },
+    "east": {
+     "texture": "#glass"
+    },
+    "west": {
+     "texture": "#glass"
+    },
+    "up": {
+     "texture": "#glass"
+    },
+    "down": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    11,
+    1,
+    5
+   ],
+   "to": [
+    11.25,
+    8,
+    11
+   ],
+   "faces": {
+    "north": {
+     "texture": "#glass"
+    },
+    "south": {
+     "texture": "#glass"
+    },
+    "east": {
+     "texture": "#glass"
+    },
+    "west": {
+     "texture": "#glass"
+    },
+    "up": {
+     "texture": "#glass"
+    },
+    "down": {
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "from": [
+    4.25,
+    8,
+    4.25
+   ],
+   "to": [
+    11.75,
+    9,
+    11.75
+   ],
+   "faces": {
+    "north": {
+     "texture": "#lid"
+    },
+    "south": {
+     "texture": "#lid"
+    },
+    "east": {
+     "texture": "#lid"
+    },
+    "west": {
+     "texture": "#lid"
+    },
+    "up": {
+     "texture": "#lid"
+    },
+    "down": {
+     "texture": "#lid"
+    }
+   }
+  },
+  {
+   "from": [
+    6.0,
+    9,
+    7.6
+   ],
+   "to": [
+    6.800000000000001,
+    9.1,
+    8.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hole"
+    },
+    "south": {
+     "texture": "#hole"
+    },
+    "east": {
+     "texture": "#hole"
+    },
+    "west": {
+     "texture": "#hole"
+    },
+    "up": {
+     "texture": "#hole"
+    },
+    "down": {
+     "texture": "#hole"
+    }
+   }
+  },
+  {
+   "from": [
+    7.6,
+    9,
+    7.6
+   ],
+   "to": [
+    8.4,
+    9.1,
+    8.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hole"
+    },
+    "south": {
+     "texture": "#hole"
+    },
+    "east": {
+     "texture": "#hole"
+    },
+    "west": {
+     "texture": "#hole"
+    },
+    "up": {
+     "texture": "#hole"
+    },
+    "down": {
+     "texture": "#hole"
+    }
+   }
+  },
+  {
+   "from": [
+    9.2,
+    9,
+    7.6
+   ],
+   "to": [
+    10.0,
+    9.1,
+    8.4
+   ],
+   "faces": {
+    "north": {
+     "texture": "#hole"
+    },
+    "south": {
+     "texture": "#hole"
+    },
+    "east": {
+     "texture": "#hole"
+    },
+    "west": {
+     "texture": "#hole"
+    },
+    "up": {
+     "texture": "#hole"
+    },
+    "down": {
+     "texture": "#hole"
+    }
+   }
+  }
+ ]
+}

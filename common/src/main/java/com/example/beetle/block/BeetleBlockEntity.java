@@ -20,6 +20,8 @@ public abstract class BeetleBlockEntity extends BlockEntity {
     /** 7 ngày Minecraft = 1 năm thật, xem {@link BioTime}. */
     public static final double TICKS_PER_BIO_DAY = BioTime.TICKS_PER_BIO_DAY;
 
+    private boolean pickedUp;
+
     protected BeetleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
@@ -31,12 +33,44 @@ public abstract class BeetleBlockEntity extends BlockEntity {
     /** Lấy hết đồ bên trong khi block bị phá. */
     public abstract List<ItemStack> removeContents();
 
+    /** Lấy một sinh vật ra bằng xẻng hoặc vợt. */
+    public void takeOut(Player player, boolean withNet) {}
+
+    // ---------- Block <-> Item ----------
+
+    /** Có thể nhấc nguyên khối kèm dữ liệu hay không. */
+    public boolean portable() { return false; }
+    /** Có gì đáng lưu vào item không (hộp rỗng thì xếp chồng được). */
+    protected boolean hasContent() { return false; }
+    public void onRoughBreak() {}
+    /** Cập nhật hình dạng block theo dữ liệu vừa nạp. */
+    public void refresh() {}
+
+    public ItemStack toItem() {
+        ItemStack stack = new ItemStack(getBlockState().getBlock());
+        if (hasContent()) {
+            CompoundTag data = saveWithoutMetadata();
+            data.remove("LastTime"); // không tính bù thời gian nằm trong túi
+            data.remove("AirTemp");
+            stack.addTagElement("BlockEntityTag", data);
+        }
+        return stack;
+    }
+
+    public void markPickedUp() { pickedUp = true; }
+    public boolean pickedUp() { return pickedUp; }
+
+    // ---------- Đồng bộ ----------
+
+    /** Thuộc tính blockstate riêng của lớp con. */
+    protected BlockState decorate(BlockState state) { return state; }
+
     /** Lưu, đổi trạng thái block và gửi dữ liệu cho client. */
     protected void sync(int look) {
         setChanged();
         if (level != null && !level.isClientSide) {
             BlockState state = getBlockState();
-            BlockState next = state.setValue(BeetleBlock.LOOK, look);
+            BlockState next = decorate(state.setValue(BeetleBlock.LOOK, look));
             if (next != state) level.setBlock(worldPosition, next, 3);
             level.sendBlockUpdated(worldPosition, state, next, 3);
         }

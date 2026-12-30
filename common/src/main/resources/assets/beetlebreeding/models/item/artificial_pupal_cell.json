@@ -1,6 +1,3 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "beetlebreeding:item/artificial_pupal_cell"
-  }
+ "parent": "beetlebreeding:block/pupal_cell_empty"
 }

@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "beetlebreeding:breeding_chamber"
+  },
+  {
+   "item": "beetlebreeding:breeding_chamber"
+  },
+  {
+   "item": "minecraft:iron_block"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:large_breeding_chamber",
+  "count": 1
+ }
+}

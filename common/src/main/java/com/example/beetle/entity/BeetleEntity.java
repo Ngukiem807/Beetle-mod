@@ -18,6 +18,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
@@ -56,7 +57,10 @@ public class BeetleEntity extends PathfinderMob {
             SynchedEntityData.defineId(BeetleEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> CLIMBING =
             SynchedEntityData.defineId(BeetleEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> FLYING =
+            SynchedEntityData.defineId(BeetleEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int AGE_INTERVAL = 200;
+    private boolean wantsFlight;    // bị đánh động thì cất cánh ngay
 
     private BeetleData data;        // bản gốc, chỉ có ở server
     private BeetleData clientData;  // bản đọc từ dữ liệu đồng bộ
@@ -106,6 +110,7 @@ public class BeetleEntity extends PathfinderMob {
         super.defineSynchedData();
         entityData.define(DATA, new CompoundTag());
         entityData.define(CLIMBING, false);
+        entityData.define(FLYING, false);
     }
 
     @Override
@@ -163,7 +168,7 @@ public class BeetleEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         if (level().isClientSide) return;
-        setClimbing(horizontalCollision || perched);
+        setClimbing((horizontalCollision || perched) && !isFlying());
         if (data == null) {
             setBeetle(wildAt((ServerLevelAccessor) level(), blockPosition(), new Random(random.nextLong())));
         }
@@ -183,6 +188,7 @@ public class BeetleEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new FlightGoal(this));
         goalSelector.addGoal(2, new PerchOnTreeGoal(this));
         goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0));
         goalSelector.addGoal(4, new RandomLookAroundGoal(this));
@@ -199,6 +205,110 @@ public class BeetleEntity extends PathfinderMob {
     public boolean isClimbing() { return entityData.get(CLIMBING); }
 
     private void setClimbing(boolean value) { entityData.set(CLIMBING, value); }
+
+    public boolean isFlying() { return entityData.get(FLYING); }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && isAlive()) wantsFlight = true;
+        return hurt;
+    }
+
+    /** Bay quãng ngắn theo đường vòng cung, tối đa 16 khối, ưu tiên đáp cạnh thân cây. */
+    private static final class FlightGoal extends Goal {
+        private static final double MIN_RANGE = 5, MAX_RANGE = 16, SPEED = 0.3;
+        private final BeetleEntity beetle;
+        private Vec3 from, to;
+        private int ticks, duration, cooldown = 100;
+
+        FlightGoal(BeetleEntity beetle) {
+            this.beetle = beetle;
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        }
+
+        @Override
+        public boolean canUse() {
+            BeetleData d = beetle.data;
+            if (d == null || !d.isAlive() || d.stage != Stage.ADULT) return false; // bọ non, ngủ đông không bay
+            if (!beetle.wantsFlight) {
+                if (cooldown > 0) {
+                    cooldown--;
+                    return false;
+                }
+                // hoạt động chủ yếu về đêm
+                if (beetle.getRandom().nextInt(beetle.level().isNight() ? 150 : 600) != 0) return false;
+            }
+            to = pickTarget();
+            return to != null;
+        }
+
+        private Vec3 pickTarget() {
+            RandomSource random = beetle.getRandom();
+            Vec3 pos = beetle.position();
+            Level level = beetle.level();
+            for (int i = 0; i < 24; i++) {
+                double angle = random.nextDouble() * Math.PI * 2;
+                double range = MIN_RANGE + random.nextDouble() * (MAX_RANGE - MIN_RANGE);
+                BlockPos p = BlockPos.containing(pos.x + Math.cos(angle) * range, pos.y + random.nextInt(5) - 2,
+                        pos.z + Math.sin(angle) * range);
+                if (!level.getBlockState(p).isAir()) continue;
+                boolean trunk = level.getBlockState(p.north()).is(BlockTags.LOGS)
+                        || level.getBlockState(p.south()).is(BlockTags.LOGS)
+                        || level.getBlockState(p.east()).is(BlockTags.LOGS)
+                        || level.getBlockState(p.west()).is(BlockTags.LOGS);
+                if (trunk || i >= 12 && !level.getBlockState(p.below()).isAir()) {
+                    return new Vec3(p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5);
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public void start() {
+            from = beetle.position();
+            ticks = 0;
+            duration = Math.max(20, (int) (from.distanceTo(to) / SPEED));
+            beetle.wantsFlight = false;
+            beetle.perched = false;
+            beetle.getNavigation().stop();
+            beetle.setNoGravity(true);
+            beetle.entityData.set(FLYING, true);
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return ticks < duration + 10 && !(beetle.horizontalCollision && ticks > duration / 2)
+                    && beetle.data != null && beetle.data.isAlive();
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() { return true; }
+
+        @Override
+        public void tick() {
+            ticks++;
+            double t = Math.min(1, (double) ticks / duration);
+            double arc = Math.min(2.5, from.distanceTo(to) * 0.18);
+            Vec3 point = from.add(to.subtract(from).scale(t)).add(0, Math.sin(Math.PI * t) * arc, 0);
+            Vec3 step = point.subtract(beetle.position());
+            if (step.length() > 0.5) step = step.normalize().scale(0.5);
+            if (beetle.horizontalCollision) step = step.add(0, 0.2, 0); // vượt chướng ngại
+            beetle.setDeltaMovement(step);
+            if (step.horizontalDistanceSqr() > 1.0E-4) {
+                float yaw = (float) (Mth.atan2(step.z, step.x) * 180 / Math.PI) - 90;
+                beetle.setYRot(yaw);
+                beetle.yBodyRot = yaw;
+            }
+        }
+
+        @Override
+        public void stop() {
+            beetle.setNoGravity(false);
+            beetle.entityData.set(FLYING, false);
+            cooldown = 200 + beetle.getRandom().nextInt(400);
+        }
+    }
 
     /** Đi tới một thân cây, leo lên và bám yên một lúc. */
     private static final class PerchOnTreeGoal extends Goal {

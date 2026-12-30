@@ -1,7 +1,7 @@
 {
-  "variants": {
-    "": {
-      "model": "beetlebreeding:block/rearing_box"
-    }
+ "variants": {
+  "": {
+   "model": "beetlebreeding:block/rearing_box"
   }
+ }
 }

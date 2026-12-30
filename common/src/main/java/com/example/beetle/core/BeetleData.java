@@ -14,6 +14,7 @@ public final class BeetleData {
     public Species species = Species.HERCULES;
     public Sex sex = Sex.MALE;
     public Bloodline bloodline = Bloodline.COMMON;
+    public Genome genome = Genome.average();
     public int generation;                   // F0, F1, F2...
     public int inbreedingDepth;              // số đời cận huyết liên tiếp
     public boolean crossBred;
@@ -112,8 +113,9 @@ public final class BeetleData {
         BeetleData d = new BeetleData();
         d.species = s;
         d.sex = r.nextBoolean() ? Sex.MALE : Sex.FEMALE;
-        Bloodline[] all = Bloodline.values();
-        d.bloodline = r.nextDouble() < 0.03 ? Bloodline.COLOR_MUTANT : all[r.nextInt(3)];
+        d.genome = Genome.wild(r);
+        if (r.nextDouble() < 0.01) d.genome.with(Genome.Color.MUTANT); // dòng màu đột biến bắt được ngoài tự nhiên
+        d.bloodline = Bloodline.of(d.genome);
         return d;
     }
 
@@ -150,9 +152,12 @@ public final class BeetleData {
             case PREPUPA -> 5;
             case PUPA -> 10000 + v;
             case TENERAL -> 30000 + v;
-            case DORMANT, ADULT -> (bloodline.mutantColor ? 40000 : 20000) + v;
+            case DORMANT, ADULT -> (mutantColor() ? 40000 : 20000) + v;
         };
     }
+
+    /** Mang màu đột biến ánh kim (dùng texture riêng của loài). */
+    public boolean mutantColor() { return genome.color() == Genome.Color.MUTANT; }
 
     private boolean relatedTo(BeetleData o) {
         if (id.equals(o.motherId) || id.equals(o.fatherId)) return true;
@@ -177,8 +182,8 @@ public final class BeetleData {
         egg.inbreedingDepth = related ? Math.max(mother.inbreedingDepth, father.inbreedingDepth) + 1 : 0;
         egg.crossBred = !related && (mother.bloodline != father.bloodline
                 || mother.crossBred || father.crossBred);
-        egg.bloodline = r.nextBoolean() ? mother.bloodline : father.bloodline;
-        if (r.nextDouble() < 0.01) egg.bloodline = Bloodline.COLOR_MUTANT;
+        egg.genome = Genome.cross(mother.genome, father.genome, r);
+        egg.bloodline = Bloodline.of(egg.genome);
         // Cận huyết từ F3: tăng tỷ lệ chết non
         if (r.nextDouble() < 0.10 * egg.inbreedingPenaltySteps()) egg.kill("Chết non do cận huyết");
         return egg;
@@ -194,6 +199,7 @@ public final class BeetleData {
         t.putString("Species", species.name());
         t.putString("Sex", sex.name());
         t.putString("Bloodline", bloodline.name());
+        t.putString("Genes", genome.encode());
         t.putString("Stage", stage.name());
         t.putInt("Generation", generation);
         t.putInt("Inbreeding", inbreedingDepth);
@@ -227,6 +233,15 @@ public final class BeetleData {
         return t;
     }
 
+    /** Cá thể v2 chưa có gene: sinh cố định theo UUID, giữ đúng đặc điểm của dòng cũ. */
+    private static Genome legacyGenome(UUID id, Bloodline line) {
+        Genome g = Genome.wild(new Random(id.getLeastSignificantBits()));
+        if (line == Bloodline.COLOR_MUTANT) g.with(Genome.Color.MUTANT);
+        if (line == Bloodline.LONG_HORN) g.withHorn(3);
+        if (line == Bloodline.HEAVY_BODY) g.withBuild(2);
+        return g;
+    }
+
     public static BeetleData load(CompoundTag t) {
         BeetleData d = new BeetleData();
         if (t.hasUUID("Id")) d.id = t.getUUID("Id");
@@ -235,6 +250,7 @@ public final class BeetleData {
         d.species = Species.valueOf(t.getString("Species"));
         d.sex = Sex.valueOf(t.getString("Sex"));
         d.bloodline = Bloodline.valueOf(t.getString("Bloodline"));
+        d.genome = t.contains("Genes") ? Genome.decode(t.getString("Genes")) : legacyGenome(d.id, d.bloodline);
         d.stage = Stage.valueOf(t.getString("Stage"));
         d.generation = t.getInt("Generation");
         d.inbreedingDepth = t.getInt("Inbreeding");

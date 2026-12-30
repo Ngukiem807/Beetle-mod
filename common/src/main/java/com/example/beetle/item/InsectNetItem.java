@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -22,6 +23,12 @@ public class InsectNetItem extends Item {
     private static final double REACH = 3.5;
 
     public InsectNetItem(Properties props) { super(props); }
+
+    /** Shift + chuột phải lên hộp: lấy bọ trưởng thành ra. */
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        return SoilScoopItem.takeOut(context, true);
+    }
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,

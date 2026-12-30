@@ -26,7 +26,8 @@ public final class BiologySimulator {
             }
             b.shockDays = 0;
         }
-        b.stageDays += days;
+        // Ấu trùng nuôi mát phát triển chậm hơn, nuôi ấm nhanh hơn
+        b.stageDays += b.stage.isFeedingLarva() ? days * SizeModel.developmentRate(b.species, temp) : days;
 
         switch (b.stage) {
             case EGG -> egg(b, env, days);
@@ -114,10 +115,9 @@ public final class BiologySimulator {
         Species s = b.species;
         double q = quality(s, temp, env);
         if (!env.kinshi() && s.diet == Species.Diet.KINSHI_OR_WOOD) q *= 0.6;
-        double max = (b.sex == Sex.MALE ? s.maleMaxW : s.femaleMaxW)
-                * b.bloodline.weightFactor
-                * (1 - 0.05 * b.inbreedingPenaltySteps());
+        double max = SizeModel.geneticMaxWeight(b) * SizeModel.temperatureFactor(s, temp);
         if (env.kinshi() && s.needsWood()) max *= 1.08;
+        if (env.quality() > 1) max *= 1 + 0.4 * (env.quality() - 1); // Super Flake: +6% cân
         // Hũ chật: còi cọc
         if (b.stage == Stage.L3 && jarTooSmall(env, s)) max *= 0.6 + 0.4 * env.jarMl() / s.minJarMl;
 
@@ -147,7 +147,7 @@ public final class BiologySimulator {
         double hOff = Math.max(0, Math.max(s.humidLo - env.humidity(), env.humidity() - s.humidHi));
         double t = Math.max(0, 1 - tOff / 8.0);
         double h = Math.max(0, 1 - hOff / 30.0);
-        return t * h * Math.min(1, env.food());
+        return t * h * (env.food() > 0.1 ? 1 : env.food() * 10) * Math.min(1, env.quality());
     }
 
     private static void prepupa(BeetleData b) {
@@ -193,24 +193,9 @@ public final class BiologySimulator {
         if (b.adultDays + b.lifeLost >= b.species.adultDays) b.kill("Hết tuổi thọ");
     }
 
-    /** Size (mm) = f(cân đỉnh L3, dòng máu, nhiệt độ L3, cận huyết, dị tật). */
+    /** Chiều dài (mm), xem {@link SizeModel}. */
     public static double computeSize(BeetleData b, Random rng) {
-        Species s = b.species;
-        double base;
-        if (b.sex == Sex.MALE) {
-            double x = clamp((b.peakWeight - s.maleMinW) / (s.maleMaxW - s.maleMinW), 0, 1.1);
-            base = s.maleMinMm + (s.maleMaxMm - s.maleMinMm) * Math.pow(x, 0.85);
-        } else {
-            base = s.femaleMaxMm * Math.cbrt(clamp(b.peakWeight / s.femaleMaxW, 0.1, 1.15));
-        }
-        double meanTemp = b.l3TempDays > 0 ? b.l3TempSum / b.l3TempDays : s.tempHi;
-        double mid = (s.tempLo + s.tempHi) / 2;
-        double tempFactor = clamp(1 - 0.006 * (meanTemp - mid), 0.94, 1.02); // mát hơn thì to hơn chút
-        double size = base * b.bloodline.sizeFactor * tempFactor
-                * (1 - 0.04 * b.inbreedingPenaltySteps())
-                * (1 + rng.nextGaussian() * 0.01);
-        if (b.deformed) size *= b.deformity == Deformity.NONE ? 0.92 : b.deformity.sizeFactor;
-        return Math.round(size * 10) / 10.0;
+        return SizeModel.length(b, rng);
     }
 
     private static void advance(BeetleData b) {

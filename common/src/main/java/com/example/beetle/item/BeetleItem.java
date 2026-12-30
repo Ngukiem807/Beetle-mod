@@ -6,6 +6,8 @@ import com.example.beetle.core.BioTime;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
 import com.example.beetle.core.Stage;
+import com.example.beetle.core.Genome;
+import com.example.beetle.core.SizeModel;
 import com.example.beetle.entity.BeetleEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -54,7 +56,8 @@ public class BeetleItem extends Item {
 
     public BeetleItem(Properties props) { super(props); }
 
-    private static BeetleData read(ItemStack stack) {
+    /** null nếu item không phải bọ có dữ liệu. */
+    public static BeetleData read(ItemStack stack) {
         CompoundTag tag = stack.getTagElement(BeetleContent.NBT_KEY);
         return tag == null ? null : BeetleData.load(tag);
     }
@@ -81,7 +84,12 @@ public class BeetleItem extends Item {
                     b.weight, b.species.minJarMl));
         }
         if (b.stage.isImago()) line(tooltip, "Shift + chuột phải lên khối để thả");
-        if (b.sizeMm > 0) line(tooltip, String.format(Locale.ROOT, "Dài %.1f mm", b.sizeMm));
+        if (b.sizeMm > 0) line(tooltip, String.format(Locale.ROOT, "Dài %.1f mm | hạng %s", b.sizeMm, SizeModel.rank(b)));
+        if (b.stage.isImago()) {
+            Genome g = b.genome;
+            line(tooltip, "Mắt " + g.eye().label + " | màu " + g.color().label
+                    + (b.sex == BeetleData.Sex.MALE && b.species.hasWeapon() ? " | sừng " + g.hornShape().label : ""));
+        }
         line(tooltip, String.format(Locale.ROOT, "Sức khoẻ %.0f", b.health));
         if (!b.isAlive()) line(tooltip, b.deathCause);
         if (b.sire != null) line(tooltip, "Đã giao phối, còn " + b.eggsLeft + " trứng");

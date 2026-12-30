@@ -1,7 +1,10 @@
 package com.example.beetle.block;
 
 import com.example.beetle.BeetleContent;
-import com.example.beetle.core.*;
+import com.example.beetle.core.BeetleData;
+import com.example.beetle.core.BiologySimulator;
+import com.example.beetle.core.Species;
+import com.example.beetle.core.Stage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -9,6 +12,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -24,8 +29,9 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
 
     protected final List<BeetleData> beetles = new ArrayList<>();
     protected final Random rng = new Random();
-    protected double humidity = 65;
     protected double airTemp = 22;
+    private double humidity = 65;
+    private boolean locked; // có rêu hoặc gỗ ngâm giữ ẩm
     private long lastGameTime = -1;
     private List<ItemStack> displayCache;
 
@@ -37,6 +43,25 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     /** @return null nếu nhận, ngược lại là lý do từ chối */
     protected abstract String reject(BeetleData b);
     protected abstract String header();
+
+    /** Nhận cá thể sau khi {@link #reject} đã cho phép. */
+    protected void accept(BeetleData b, Player player) { beetles.add(b); }
+
+    public double humidity() { return humidity; }
+    protected void setHumidity(double value) { humidity = Math.max(0, Math.min(100, value)); }
+    protected void lockHumidity() { locked = true; }
+
+    @Override public boolean portable() { return true; }
+    @Override protected boolean hasContent() { return !beetles.isEmpty(); }
+
+    @Override
+    public void onRoughBreak() {
+        for (BeetleData b : beetles) {
+            BiologySimulator.disturbTeneral(b, rng);
+            BiologySimulator.disturbDormant(b, rng);
+            if (!b.artificialCell) BiologySimulator.collapseCell(b, rng);
+        }
+    }
 
     // ---------- Dùng cho renderer ----------
 
@@ -72,15 +97,22 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     public void advanceDays(double days) {
         while (days > 1e-9) {
             double step = Math.min(1, days);
-            humidity = Math.max(0, humidity - (airTemp > 26 ? 1.2 : 0.6) * step);
-            simulate(step);
+            tickStep(step);
             days -= step;
         }
         displayCache = null;
     }
 
-    public int look() { return humidity < 55 ? 0 : humidity <= 75 ? 1 : 2; }
-    protected String moistureName() { return new String[]{"khô", "ẩm", "sũng nước"}[look()]; }
+    protected void tickStep(double days) {
+        double decay = airTemp > 26 ? 0.9 : 0.45;
+        setHumidity(humidity - decay * (locked ? 0.1 : 1) * days);
+        simulate(days);
+    }
+
+    @Override public void refresh() { sync(look()); }
+
+    public int look() { return humidity() < 55 ? 0 : humidity() <= 75 ? 1 : 2; }
+    public String moistureName() { return humidity() < 55 ? "khô" : humidity() <= 75 ? "ẩm" : "sũng nước"; }
 
     // ---------- Tương tác ----------
 
@@ -94,29 +126,21 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
             airTemp = Climate.airTemp(level, worldPosition);
             advanceDays(10);
             say(player, "Đã tua 10 ngày sinh học.");
-        } else if (stack.is(BeetleContent.WATER_SPRAYER.get())) {
-            humidity = Math.min(100, humidity + 5);
-            say(player, String.format(Locale.ROOT, "Độ ẩm: %.0f%% (%s)", humidity, moistureName()));
-        } else if (stack.is(BeetleContent.DIGITAL_SCALE.get())) {
-            weigh(player);
-        } else if (stack.is(BeetleContent.DIGITAL_CALIPER.get())) {
-            measure(player);
+        } else if (water(stack, player)) {
+            say(player, String.format(Locale.ROOT, "Độ ẩm: %.0f%% (%s)", humidity(), moistureName()));
+        } else if (stack.is(BeetleContent.PEAT_MOSS.get()) || stack.is(BeetleContent.SOAKED_WOOD.get())) {
+            lockHumidity();
+            consume(stack, player);
+            say(player, "Đã lót vật liệu giữ ẩm.");
+        } else if (stack.is(BeetleContent.DIGITAL_SCALE.get()) || stack.is(BeetleContent.DIGITAL_CALIPER.get())
+                || stack.is(BeetleContent.GENE_ANALYZER.get())) {
+            say(player, "Không đo xuyên qua hộp: lấy ra, cầm bọ ở tay phụ rồi dùng dụng cụ.");
         } else if (stack.is(BeetleContent.BEETLE_JELLY.get())) {
             if (feed(player, false, false)) consume(stack, player);
         } else if (stack.is(BeetleContent.PROTEIN_JELLY.get())) {
             if (feed(player, false, true)) consume(stack, player);
         } else if (stack.is(Items.MELON_SLICE)) {
             if (feed(player, true, false)) consume(stack, player);
-        } else if (stack.is(BeetleContent.ARTIFICIAL_CELL.get())) {
-            boolean used = false;
-            for (BeetleData b : beetles) {
-                if (b.isAlive() && b.cellBroken && !b.artificialCell) {
-                    b.artificialCell = used = true;
-                    break;
-                }
-            }
-            if (used) consume(stack, player);
-            say(player, used ? "Đã chuyển nhộng sang kén nhân tạo." : "Không có nhộng nào cần cứu.");
         } else if (stack.is(BeetleContent.BEETLE.get())) {
             insert(stack, player);
         } else {
@@ -124,6 +148,33 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         }
         displayCache = null;
         sync(look());
+        return true;
+    }
+
+    /** Phun sương +5, chai nước +20, xô nước +40; giấy thấm -10, mùn cưa khô -15. */
+    private boolean water(ItemStack stack, Player player) {
+        double amount;
+        ItemStack returned = ItemStack.EMPTY;
+        if (stack.is(BeetleContent.WATER_SPRAYER.get())) {
+            amount = 5;
+        } else if (stack.is(Items.POTION) && PotionUtils.getPotion(stack) == Potions.WATER) {
+            amount = 20;
+            returned = new ItemStack(Items.GLASS_BOTTLE);
+        } else if (stack.is(Items.WATER_BUCKET)) {
+            amount = 40;
+            returned = new ItemStack(Items.BUCKET);
+        } else if (stack.is(Items.PAPER)) {
+            amount = -10;
+        } else if (stack.is(BeetleContent.SAWDUST.get())) {
+            amount = -15;
+        } else {
+            return false;
+        }
+        setHumidity(humidity() + amount);
+        if (!stack.is(BeetleContent.WATER_SPRAYER.get()) && !player.getAbilities().instabuild) {
+            stack.shrink(1);
+            if (!returned.isEmpty()) give(player, returned);
+        }
         return true;
     }
 
@@ -153,29 +204,34 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         BeetleData b = BeetleData.load(data);
         String reason = reject(b);
         if (reason != null) { say(player, reason); return; }
-        beetles.add(b);
+        accept(b, player);
         consume(stack, player);
     }
 
     @Override
     public void useEmpty(Player player, boolean sneaking) {
-        if (sneaking) extract(player);
-        else showStatus(player);
+        showStatus(player);
     }
 
-    /** Chỉ số cá thể sẽ lấy ra, -1 nếu không lấy được bằng tay. */
+    /** Chỉ số cá thể sẽ lấy ra, -1 nếu không lấy được. */
     protected int extractIndex() { return beetles.size() - 1; }
 
+    /** Lấy nhẹ tay bằng xẻng/vợt: không làm sập kén, nhưng nhộng mất kén tự nhiên. */
     protected void onExtract(BeetleData b) {
         BiologySimulator.disturbDormant(b, rng);
         BiologySimulator.disturbTeneral(b, rng);
-        BiologySimulator.collapseCell(b, rng); // chỉ tác động lên nhộng/tiền nhộng
+        if (b.stage == Stage.PUPA || b.stage == Stage.PREPUPA) {
+            b.cellBroken = true;
+            b.artificialCell = false;
+        }
         b.mandibleTied = false;
     }
 
-    private void extract(Player player) {
+    @Override
+    public void takeOut(Player player, boolean withNet) {
         int i = extractIndex();
-        if (i < 0) { say(player, beetles.isEmpty() ? "Hộp trống." : "Hãy dùng xẻng xúc mùn."); return; }
+        if (i < 0) { say(player, beetles.isEmpty() ? "Hộp trống." : "Không có gì để lấy."); return; }
+        if (withNet && !beetles.get(i).stage.isImago()) { say(player, "Ấu trùng và nhộng phải lấy bằng xẻng."); return; }
         BeetleData b = beetles.remove(i);
         onExtract(b);
         give(player, BeetleContent.beetleStack(b));
@@ -196,30 +252,6 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     }
 
     // ---------- Hiển thị ----------
-
-    protected void weigh(Player player) {
-        int shown = 0;
-        for (BeetleData b : beetles) {
-            if ((b.stage.isFeedingLarva() || b.stage == Stage.PREPUPA) && shown < 6) {
-                say(player, String.format(Locale.ROOT, "%s %s: %.1f g (đỉnh %.1f g)",
-                        b.species.latin, b.stageLabel(), b.weight, b.peakWeight));
-                shown++;
-            }
-        }
-        if (shown == 0) say(player, "Không có ấu trùng để cân.");
-    }
-
-    private void measure(Player player) {
-        boolean any = false;
-        for (BeetleData b : beetles) {
-            if (b.stage != Stage.ADULT) continue;
-            say(player, String.format(Locale.ROOT, "%s %s: %.1f mm, %s, %s%s",
-                    b.species.latin, b.sex == BeetleData.Sex.MALE ? "♂" : "♀", b.sizeMm,
-                    b.generationLabel(), b.bloodline.label, b.deformed ? " (" + b.deformity.label + ")" : ""));
-            any = true;
-        }
-        if (!any) say(player, "Chưa có bọ trưởng thành đã cứng vỏ để đo.");
-    }
 
     public void showStatus(Player player) {
         say(player, header());
@@ -244,7 +276,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         if (eggs > 0) say(player, "Trứng: " + eggs);
     }
 
-    private static double progress(BeetleData b) {
+    public static double progress(BeetleData b) {
         Species s = b.species;
         double need = switch (b.stage) {
             case EGG -> s.eggDays; case L1 -> s.l1Days; case L2 -> s.l2Days; case L3 -> s.l3Days;
@@ -258,13 +290,24 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
 
     // ---------- Lưu ----------
 
+    public static void saveBeetles(CompoundTag tag, List<BeetleData> from) {
+        ListTag list = new ListTag();
+        for (BeetleData b : from) list.add(b.save());
+        tag.put("Beetles", list);
+    }
+
+    public static void loadBeetles(CompoundTag tag, List<BeetleData> into) {
+        into.clear();
+        ListTag list = tag.getList("Beetles", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) into.add(BeetleData.load(list.getCompound(i)));
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        ListTag list = new ListTag();
-        for (BeetleData b : beetles) list.add(b.save());
-        tag.put("Beetles", list);
+        saveBeetles(tag, beetles);
         tag.putDouble("Humidity", humidity);
+        tag.putBoolean("Locked", locked);
         tag.putDouble("AirTemp", airTemp);
         tag.putLong("LastTime", lastGameTime);
     }
@@ -272,11 +315,10 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        beetles.clear();
-        ListTag list = tag.getList("Beetles", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) beetles.add(BeetleData.load(list.getCompound(i)));
-        humidity = tag.getDouble("Humidity");
-        airTemp = tag.getDouble("AirTemp");
+        loadBeetles(tag, beetles);
+        if (tag.contains("Humidity")) humidity = tag.getDouble("Humidity");
+        locked = tag.getBoolean("Locked");
+        if (tag.contains("AirTemp")) airTemp = tag.getDouble("AirTemp");
         lastGameTime = tag.contains("LastTime") ? tag.getLong("LastTime") : -1;
         displayCache = null;
     }

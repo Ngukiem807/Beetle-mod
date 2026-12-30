@@ -33,6 +33,10 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
         return null;
     }
 
+    private boolean large() { return getBlockState().is(BeetleContent.LARGE_EGG_BOX.get()); }
+
+    @Override protected boolean hasContent() { return layers > 0 || wood || !beetles.isEmpty(); }
+
     private boolean setupReady(Species s) {
         return s.needsWood() ? layers >= 1 && wood : layers >= 2;
     }
@@ -41,13 +45,15 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
     protected void simulate(double days) {
         substrateTemp = airTemp + (substrateTemp - airTemp) * Math.exp(-0.15 * days);
         double temp = Math.max(airTemp, substrateTemp);
-        Environment env = new Environment(temp, substrateTemp, humidity, layers > 0 ? 1 : 0, false);
+        Environment env = new Environment(temp, substrateTemp, humidity(), layers > 0 ? 1 : 0, false);
         for (BeetleData b : beetles) BiologySimulator.onBiologicalTick(b, env, days, rng);
         BiologySimulator.cannibalism(beetles, days, rng);
 
         BeetleData f = mother();
-        if (f == null || !setupReady(f.species) || humidity < 55 || humidity > 75 || temp > 30 || temp < 15) return;
-        BeetleData egg = BiologySimulator.tryLay(f, days, rng);
+        if (f == null || !setupReady(f.species) || humidity() < 55 || humidity() > 75 || temp > 30 || temp < 15) return;
+        // Bọ sừng khổng lồ cần hộp đẻ lớn với nhiều mùn nén; hộp thường chỉ đẻ lác đác
+        boolean cramped = f.species.minJarMl >= 3200 && !large();
+        BeetleData egg = BiologySimulator.tryLay(f, cramped ? days * 0.25 : days, rng);
         if (egg != null) beetles.add(egg);
     }
 
@@ -59,6 +65,7 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
         return mother() != null ? "Hộp đã có một bọ cái." : null;
     }
 
+    /** Lấy bằng vợt/xẻng chỉ lấy bọ mẹ. */
     @Override
     protected int extractIndex() {
         BeetleData f = mother();
@@ -69,11 +76,12 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
     public boolean useItem(ItemStack stack, Player player) {
         boolean soil = stack.is(BeetleContent.FLAKE_SOIL.get());
         boolean fresh = stack.is(BeetleContent.FRESH_FLAKE_SOIL.get());
+        soil |= stack.is(BeetleContent.SUPER_FLAKE_SOIL.get());
         if (soil || fresh) {
             if (layers >= 2) { say(player, "Hộp đã đủ mùn."); return true; }
             layers++;
             if (fresh) substrateTemp = 50;
-            humidity = 65;
+            setHumidity(65);
             consume(stack, player);
             say(player, layers == 1 ? "Đã nén lớp mùn đáy." : "Đã phủ lớp mùn tơi.");
         } else if (stack.is(BeetleContent.SOAKED_WOOD.get())) {
@@ -109,8 +117,9 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
 
     @Override
     protected String header() {
-        return String.format(Locale.ROOT, "Hộp đẻ | %.0f°C | ẩm %.0f%% (%s) | mùn %d/2 | gỗ: %s",
-                Math.max(airTemp, substrateTemp), humidity, moistureName(), layers, wood ? "có" : "không");
+        return String.format(Locale.ROOT, "%s | %.0f°C | ẩm %.0f%% (%s) | mùn %d/2 | gỗ: %s",
+                large() ? "Hộp đẻ lớn" : "Hộp đẻ", Math.max(airTemp, substrateTemp), humidity(), moistureName(),
+                layers, wood ? "có" : "không");
     }
 
     @Override

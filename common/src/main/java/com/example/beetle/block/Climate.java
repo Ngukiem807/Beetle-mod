@@ -1,6 +1,5 @@
 package com.example.beetle.block;
 
-import com.example.beetle.BeetleContent;
 import com.example.beetle.core.Habitat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -23,11 +22,23 @@ public final class Climate {
     }
 
     public static double airTemp(Level level, BlockPos pos) {
+        return temperature(level, pos, true);
+    }
+
+    /** Nhiệt độ môi trường, không tính tủ mát. */
+    public static double outsideTemp(Level level, BlockPos pos) {
+        return temperature(level, pos, false);
+    }
+
+    private static double temperature(Level level, BlockPos pos, boolean chambers) {
         double t = 10 + 15 * level.getBiome(pos).value().getBaseTemperature();
         int heat = 0, cold = 0;
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
             BlockState s = level.getBlockState(p);
-            if (s.is(BeetleContent.BREEDING_CHAMBER.get()) && s.getValue(BeetleBlock.LOOK) == 1) return 22;
+            if (chambers && s.getBlock() instanceof IncubatorBlock && s.getValue(BeetleBlock.LOOK) == 1
+                    && level.getBlockEntity(p) instanceof BreedingChamberBlockEntity chamber) {
+                return chamber.setTemp();
+            }
             if (s.getBlock() instanceof AbstractFurnaceBlock && s.getValue(AbstractFurnaceBlock.LIT)) heat++;
             else if (s.is(Blocks.ICE) || s.is(Blocks.PACKED_ICE) || s.is(Blocks.SNOW_BLOCK)) cold++;
         }

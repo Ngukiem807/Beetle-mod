@@ -19,6 +19,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
 
     private int sawdust, bran, yeast;
     private double day = -1;           // -1 = chưa bắt đầu
+    private boolean enriched;          // đã trộn bột dinh dưỡng -> Super Flake
     private long lastGameTime = -1;
 
     public FermentationBarrelBlockEntity(BlockPos pos, BlockState state) {
@@ -45,6 +46,8 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
             if (day < 0 && sawdust < SAWDUST) { sawdust++; consume(stack, player); }
         } else if (stack.is(BeetleContent.BRAN.get())) {
             if (day < 0 && bran < BRAN) { bran++; consume(stack, player); }
+        } else if (stack.is(BeetleContent.ADDITIVE_POWDER.get())) {
+            if (day >= 0 && !enriched) { enriched = true; consume(stack, player); }
         } else if (stack.is(BeetleContent.YEAST.get())) {
             if (day < 0 && yeast < YEAST) { yeast++; consume(stack, player); }
         } else {
@@ -82,8 +85,8 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
     public List<ItemStack> removeContents() {
         List<ItemStack> out = new ArrayList<>();
         if (day >= 0) {
-            Item soil = Fermentation.ready(day)
-                    ? BeetleContent.FLAKE_SOIL.get() : BeetleContent.FRESH_FLAKE_SOIL.get();
+            Item soil = !Fermentation.ready(day) ? BeetleContent.FRESH_FLAKE_SOIL.get()
+                    : enriched ? BeetleContent.SUPER_FLAKE_SOIL.get() : BeetleContent.FLAKE_SOIL.get();
             out.add(new ItemStack(soil, 4));
         } else {
             if (sawdust > 0) out.add(new ItemStack(BeetleContent.SAWDUST.get(), sawdust));
@@ -92,6 +95,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         }
         sawdust = bran = yeast = 0;
         day = -1;
+        enriched = false;
         return out;
     }
 
@@ -102,6 +106,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         tag.putInt("Bran", bran);
         tag.putInt("Yeast", yeast);
         tag.putDouble("Day", day);
+        tag.putBoolean("Enriched", enriched);
         tag.putLong("LastTime", lastGameTime);
     }
 
@@ -112,6 +117,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         bran = tag.getInt("Bran");
         yeast = tag.getInt("Yeast");
         day = tag.contains("Day") ? tag.getDouble("Day") : -1;
+        enriched = tag.getBoolean("Enriched");
         lastGameTime = tag.contains("LastTime") ? tag.getLong("LastTime") : -1;
     }
 }

@@ -2,17 +2,32 @@ package com.example.beetle;
 
 import com.example.beetle.block.*;
 import com.example.beetle.core.BeetleData;
+import com.example.beetle.core.Bloodline;
+import com.example.beetle.core.Genome;
+import com.example.beetle.core.Vessel;
 import com.example.beetle.core.L3Phase;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
 import com.example.beetle.entity.BeetleEntity;
 import com.example.beetle.item.BeetleItem;
 import com.example.beetle.item.BeetleSpawnEggs;
+import com.example.beetle.item.FloralFoamItem;
 import com.example.beetle.item.InsectNetItem;
+import com.example.beetle.item.MeasureToolItem;
+import com.example.beetle.item.SoilScoopItem;
+import com.example.beetle.item.VesselItem;
+import com.example.beetle.menu.IncubatorMenu;
+import com.example.beetle.recipe.JarFillRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -41,7 +56,10 @@ public final class BeetleContent {
         Supplier<Block> block(String name, Supplier<Block> factory);
         Supplier<Item> item(String name, Supplier<Item> factory);
         <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(
-                String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<Block> block);
+                String name, BiFunction<BlockPos, BlockState, T> factory, List<Supplier<Block>> blocks);
+        <T extends AbstractContainerMenu> Supplier<MenuType<T>> menu(String name, Supplier<MenuType<T>> factory);
+        <T extends Recipe<?>> Supplier<RecipeSerializer<T>> recipeSerializer(
+                String name, Supplier<RecipeSerializer<T>> factory);
         /** Đăng ký entity kèm thuộc tính và điều kiện sinh. */
         Supplier<EntityType<BeetleEntity>> entity(String name, Supplier<EntityType<BeetleEntity>> factory);
         Supplier<Item> spawnEgg(String name, Supplier<EntityType<BeetleEntity>> type, int background, int spots);
@@ -49,77 +67,111 @@ public final class BeetleContent {
                          Consumer<CreativeModeTab.Output> filler);
     }
 
-    public static Supplier<Block> REARING_BOX, MATING_BOX, EGG_BOX, BARREL, BREEDING_CHAMBER, ROTTEN_WOOD,
-            FRUIT_TRAP, LIGHT_TRAP;
+    public static Supplier<Block> JAR_500, REARING_BOX, JAR_1400, JAR_3200, KINSHI_JAR, KINSHI_JAR_LARGE,
+            CELL, MATING_BOX, EGG_BOX, LARGE_EGG_BOX, BARREL, MINI_CHAMBER, BREEDING_CHAMBER, LARGE_CHAMBER,
+            ROTTEN_WOOD, FRUIT_TRAP, LIGHT_TRAP;
     public static Supplier<BlockEntityType<RearingBoxBlockEntity>> REARING_BOX_BE;
+    public static Supplier<BlockEntityType<PupalCellBlockEntity>> CELL_BE;
     public static Supplier<BlockEntityType<MatingBoxBlockEntity>> MATING_BOX_BE;
     public static Supplier<BlockEntityType<EggBoxBlockEntity>> EGG_BOX_BE;
     public static Supplier<BlockEntityType<FermentationBarrelBlockEntity>> BARREL_BE;
     public static Supplier<BlockEntityType<BreedingChamberBlockEntity>> CHAMBER_BE;
     public static Supplier<BlockEntityType<TrapBlockEntity>> FRUIT_TRAP_BE, LIGHT_TRAP_BE;
     public static Supplier<EntityType<BeetleEntity>> BEETLE_ENTITY;
+    public static Supplier<MenuType<IncubatorMenu>> MINI_MENU, STANDARD_MENU, LARGE_MENU;
+    public static Supplier<RecipeSerializer<JarFillRecipe>> JAR_FILL;
 
-    public static Supplier<Item> BEETLE, DIGITAL_SCALE, DIGITAL_CALIPER, WATER_SPRAYER, BEETLE_JELLY,
-            PROTEIN_JELLY, FLAKE_SOIL, FRESH_FLAKE_SOIL, KINSHI_BOTTLE, ARTIFICIAL_CELL, MANDIBLE_TIE,
-            SOIL_SCOOP, SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, INSECT_NET, SPAWN_EGG;
+    public static Supplier<Item> BEETLE, SPAWN_EGG, INSECT_NET, DIGITAL_SCALE, DIGITAL_CALIPER, GENE_ANALYZER,
+            WATER_SPRAYER, MANDIBLE_TIE, SOIL_SCOOP, CELL_CARVER, FLORAL_FOAM, MITE_TREATMENT, PEAT_MOSS,
+            ADDITIVE_POWDER, BEETLE_JELLY, PROTEIN_JELLY, FLAKE_SOIL, SUPER_FLAKE_SOIL, FRESH_FLAKE_SOIL,
+            SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, KINSHI_BOTTLE, ARTIFICIAL_CELL;
 
     private static final List<Supplier<Item>> ITEM_TAB = new ArrayList<>();
 
     public static void register(Registrar r,
                                 BiFunction<BlockPos, BlockState, BreedingChamberBlockEntity> chamberFactory) {
-        REARING_BOX = box(r, "rearing_box", RearingBoxBlockEntity::new);
+        // Hũ nuôi và chai nấm: {x0, z0, x1, z1, cao} của lòng hũ, đơn vị pixel
+        JAR_500 = jar(r, "rearing_jar_500ml", Vessel.Kind.JAR, 500, new float[]{5, 5, 11, 11, 7});
+        REARING_BOX = jar(r, "rearing_box", Vessel.Kind.JAR, 800, new float[]{4, 4, 12, 12, 10});
+        JAR_1400 = jar(r, "rearing_box_1400ml", Vessel.Kind.JAR, 1400, new float[]{3, 3, 13, 13, 12});
+        JAR_3200 = jar(r, "rearing_box_3200ml", Vessel.Kind.JAR, 3200, new float[]{1, 3, 15, 13, 11});
+        KINSHI_JAR = jar(r, "kinshi_bottle", Vessel.Kind.KINSHI, 800, new float[]{5, 5, 11, 11, 11});
+        KINSHI_JAR_LARGE = jar(r, "kinshi_bottle_1400ml", Vessel.Kind.KINSHI, 1400, new float[]{4, 4, 12, 12, 13});
+        CELL = r.block("artificial_pupal_cell", () -> new PupalCellBlock(glassy()));
         MATING_BOX = box(r, "mating_box", MatingBoxBlockEntity::new);
         EGG_BOX = box(r, "egg_box", EggBoxBlockEntity::new);
+        LARGE_EGG_BOX = box(r, "large_egg_box", EggBoxBlockEntity::new);
         BARREL = box(r, "fermentation_barrel", FermentationBarrelBlockEntity::new);
-        BREEDING_CHAMBER = box(r, "breeding_chamber", chamberFactory);
+        MINI_CHAMBER = chamber(r, "mini_breeding_chamber", IncubatorBlock.Tier.MINI, chamberFactory);
+        BREEDING_CHAMBER = chamber(r, "breeding_chamber", IncubatorBlock.Tier.STANDARD, chamberFactory);
+        LARGE_CHAMBER = chamber(r, "large_breeding_chamber", IncubatorBlock.Tier.LARGE, chamberFactory);
         ROTTEN_WOOD = r.block("white_rotten_wood",
                 () -> new RottenWoodBlock(BlockBehaviour.Properties.of().strength(1.5f)));
-        FRUIT_TRAP = r.block("fermented_fruit_trap", () -> new TrapBlock(
-                BlockBehaviour.Properties.of().strength(1.0f).noOcclusion(), TrapBlockEntity::fruit));
-        LIGHT_TRAP = r.block("light_trap", () -> new TrapBlock(
-                BlockBehaviour.Properties.of().strength(1.5f).noOcclusion().lightLevel(state -> {
-                    int look = state.getValue(BeetleBlock.LOOK);
-                    return look == 1 || look == 2 ? 15 : 0;
-                }), TrapBlockEntity::light));
+        FRUIT_TRAP = r.block("fermented_fruit_trap", () -> new TrapBlock(glassy(), TrapBlockEntity::fruit));
+        LIGHT_TRAP = r.block("light_trap", () -> new TrapBlock(glassy().lightLevel(state -> {
+            int look = state.getValue(BeetleBlock.LOOK);
+            return look == 1 || look == 2 ? 15 : 0;
+        }), TrapBlockEntity::light));
 
-        REARING_BOX_BE = r.blockEntity("rearing_box", RearingBoxBlockEntity::new, REARING_BOX);
-        MATING_BOX_BE = r.blockEntity("mating_box", MatingBoxBlockEntity::new, MATING_BOX);
-        EGG_BOX_BE = r.blockEntity("egg_box", EggBoxBlockEntity::new, EGG_BOX);
-        BARREL_BE = r.blockEntity("fermentation_barrel", FermentationBarrelBlockEntity::new, BARREL);
-        CHAMBER_BE = r.blockEntity("breeding_chamber", chamberFactory, BREEDING_CHAMBER);
-        FRUIT_TRAP_BE = r.blockEntity("fermented_fruit_trap", TrapBlockEntity::fruit, FRUIT_TRAP);
-        LIGHT_TRAP_BE = r.blockEntity("light_trap", TrapBlockEntity::light, LIGHT_TRAP);
+        REARING_BOX_BE = r.blockEntity("rearing_box", RearingBoxBlockEntity::new,
+                List.of(REARING_BOX, JAR_500, JAR_1400, JAR_3200, KINSHI_JAR, KINSHI_JAR_LARGE));
+        CELL_BE = r.blockEntity("artificial_pupal_cell", PupalCellBlockEntity::new, List.of(CELL));
+        MATING_BOX_BE = r.blockEntity("mating_box", MatingBoxBlockEntity::new, List.of(MATING_BOX));
+        EGG_BOX_BE = r.blockEntity("egg_box", EggBoxBlockEntity::new, List.of(EGG_BOX, LARGE_EGG_BOX));
+        BARREL_BE = r.blockEntity("fermentation_barrel", FermentationBarrelBlockEntity::new, List.of(BARREL));
+        CHAMBER_BE = r.blockEntity("breeding_chamber", chamberFactory,
+                List.of(BREEDING_CHAMBER, MINI_CHAMBER, LARGE_CHAMBER));
+        FRUIT_TRAP_BE = r.blockEntity("fermented_fruit_trap", TrapBlockEntity::fruit, List.of(FRUIT_TRAP));
+        LIGHT_TRAP_BE = r.blockEntity("light_trap", TrapBlockEntity::light, List.of(LIGHT_TRAP));
 
         BEETLE_ENTITY = r.entity("beetle", () -> EntityType.Builder
                 .<BeetleEntity>of(BeetleEntity::new, MobCategory.AMBIENT)
                 .sized(0.5f, 0.3f)
                 .clientTrackingRange(8)
                 .build(ID + ":beetle"));
+        MINI_MENU = r.menu("mini_incubator", () -> new MenuType<>(IncubatorMenu::mini, FeatureFlags.VANILLA_SET));
+        STANDARD_MENU = r.menu("standard_incubator",
+                () -> new MenuType<>(IncubatorMenu::standard, FeatureFlags.VANILLA_SET));
+        LARGE_MENU = r.menu("large_incubator", () -> new MenuType<>(IncubatorMenu::large, FeatureFlags.VANILLA_SET));
+        JAR_FILL = r.recipeSerializer("jar_fill", () -> new SimpleCraftingRecipeSerializer<>(JarFillRecipe::new));
 
-        blockItem(r, "rearing_box", REARING_BOX);
+        vessel(r, "rearing_jar_500ml", JAR_500);
+        vessel(r, "rearing_box", REARING_BOX);
+        vessel(r, "rearing_box_1400ml", JAR_1400);
+        vessel(r, "rearing_box_3200ml", JAR_3200);
+        KINSHI_BOTTLE = vessel(r, "kinshi_bottle", KINSHI_JAR);
+        vessel(r, "kinshi_bottle_1400ml", KINSHI_JAR_LARGE);
+        ARTIFICIAL_CELL = vessel(r, "artificial_pupal_cell", CELL);
         blockItem(r, "mating_box", MATING_BOX);
         blockItem(r, "egg_box", EGG_BOX);
+        blockItem(r, "large_egg_box", LARGE_EGG_BOX);
         blockItem(r, "fermentation_barrel", BARREL);
+        blockItem(r, "mini_breeding_chamber", MINI_CHAMBER);
         blockItem(r, "breeding_chamber", BREEDING_CHAMBER);
+        blockItem(r, "large_breeding_chamber", LARGE_CHAMBER);
         blockItem(r, "white_rotten_wood", ROTTEN_WOOD);
         blockItem(r, "fermented_fruit_trap", FRUIT_TRAP);
         blockItem(r, "light_trap", LIGHT_TRAP);
 
         BEETLE = r.item("beetle", () -> new BeetleItem(new Item.Properties().stacksTo(1)));
         SPAWN_EGG = r.spawnEgg("beetle_spawn_egg", BEETLE_ENTITY, 0x2b1a10, 0xc89a2c);
-        INSECT_NET = r.item("insect_net", () -> new InsectNetItem(new Item.Properties().durability(128)));
-        ITEM_TAB.add(INSECT_NET);
-        DIGITAL_SCALE = tool(r, "digital_scale");
-        DIGITAL_CALIPER = tool(r, "digital_caliper");
+        INSECT_NET = listed(r, "insect_net", () -> new InsectNetItem(new Item.Properties().durability(128)));
+        DIGITAL_SCALE = measure(r, "digital_scale", MeasureToolItem.Kind.SCALE);
+        DIGITAL_CALIPER = measure(r, "digital_caliper", MeasureToolItem.Kind.CALIPER);
+        GENE_ANALYZER = measure(r, "gene_analyzer", MeasureToolItem.Kind.GENES);
+        SOIL_SCOOP = listed(r, "soil_scoop", () -> new SoilScoopItem(new Item.Properties().stacksTo(1)));
+        CELL_CARVER = listed(r, "cell_carver", () -> new Item(new Item.Properties().durability(64)));
+        FLORAL_FOAM = listed(r, "floral_foam_block", () -> new FloralFoamItem(new Item.Properties().stacksTo(16)));
         WATER_SPRAYER = tool(r, "water_sprayer");
         MANDIBLE_TIE = tool(r, "mandible_tie");
-        SOIL_SCOOP = tool(r, "soil_scoop");
+        MITE_TREATMENT = stack(r, "mite_treatment");
+        PEAT_MOSS = stack(r, "peat_moss");
+        ADDITIVE_POWDER = stack(r, "additive_powder");
         BEETLE_JELLY = stack(r, "beetle_jelly");
         PROTEIN_JELLY = stack(r, "protein_jelly");
         FLAKE_SOIL = stack(r, "flake_soil");
+        SUPER_FLAKE_SOIL = stack(r, "super_flake_soil");
         FRESH_FLAKE_SOIL = stack(r, "fresh_flake_soil");
-        KINSHI_BOTTLE = stack(r, "kinshi_bottle");
-        ARTIFICIAL_CELL = stack(r, "artificial_pupal_cell");
         SAWDUST = stack(r, "sawdust");
         BRAN = stack(r, "bran");
         YEAST = stack(r, "yeast");
@@ -131,6 +183,33 @@ public final class BeetleContent {
                 () -> new ItemStack(INSECT_NET.get()), BeetleContent::fillItemTab);
         r.creativeTab("beetles", Component.translatable("itemGroup.beetlebreeding.beetles"),
                 BeetleContent::tabIcon, BeetleContent::fillBeetleTab);
+    }
+
+    private static BlockBehaviour.Properties glassy() {
+        return BlockBehaviour.Properties.of().strength(1.0f).noOcclusion();
+    }
+
+    private static Supplier<Block> jar(Registrar r, String name, Vessel.Kind kind, int ml, float[] inner) {
+        return r.block(name, () -> new JarBlock(glassy(), kind, ml, inner));
+    }
+
+    private static Supplier<Block> chamber(Registrar r, String name, IncubatorBlock.Tier tier,
+                                           BiFunction<BlockPos, BlockState, BreedingChamberBlockEntity> factory) {
+        return r.block(name, () -> new IncubatorBlock(glassy(), tier, factory));
+    }
+
+    private static Supplier<Item> vessel(Registrar r, String name, Supplier<Block> block) {
+        return listed(r, name, () -> new VesselItem(block.get(), new Item.Properties().stacksTo(16)));
+    }
+
+    private static Supplier<Item> measure(Registrar r, String name, MeasureToolItem.Kind kind) {
+        return listed(r, name, () -> new MeasureToolItem(new Item.Properties().stacksTo(1), kind));
+    }
+
+    private static Supplier<Item> listed(Registrar r, String name, Supplier<Item> factory) {
+        Supplier<Item> s = r.item(name, factory);
+        ITEM_TAB.add(s);
+        return s;
     }
 
     private static Supplier<Block> box(Registrar r, String name,
@@ -169,7 +248,8 @@ public final class BeetleContent {
     private static ItemStack tabIcon() {
         BeetleData icon = BeetleData.wildAdult(Species.HERCULES, new Random(1));
         icon.sex = BeetleData.Sex.MALE;
-        icon.bloodline = com.example.beetle.core.Bloodline.COMMON;
+        icon.genome = Genome.average().with(Genome.Color.NORMAL);
+        icon.bloodline = Bloodline.COMMON;
         return beetleStack(icon);
     }
 
@@ -177,6 +257,9 @@ public final class BeetleContent {
     private static void fillBeetleTab(CreativeModeTab.Output out) {
         out.accept(new ItemStack(SPAWN_EGG.get()));
         Random r = new Random();
+        for (Species s : new Species[]{Species.HERCULES, Species.KABUTO, Species.GIRAFFA}) {
+            for (Genome genome : showcase()) out.accept(beetleStack(showcaseBeetle(s, genome, r)));
+        }
         for (Species s : Species.values()) {
             out.accept(BeetleSpawnEggs.withSpecies(new ItemStack(SPAWN_EGG.get()), s));
             out.accept(beetleStack(BeetleData.wild(s, r)));
@@ -197,5 +280,27 @@ public final class BeetleContent {
                 out.accept(beetleStack(adult));
             }
         }
+    }
+
+    /** Mẫu trưng bày các đột biến: mắt, màu, dáng sừng và gene size tối đa. */
+    private static Genome[] showcase() {
+        return new Genome[]{
+                Genome.average().withSize(2).withBuild(2).withHorn(4),
+                Genome.average().with(Genome.Eye.WHITE),
+                Genome.average().with(Genome.Eye.RED).with(Genome.Color.RED),
+                Genome.average().with(Genome.Color.BLACK).with(Genome.Horn.HOOKED),
+                Genome.average().with(Genome.Color.AMBER).with(Genome.Eye.ORANGE).with(Genome.Horn.WIDE),
+                Genome.average().with(Genome.Horn.SPLIT).withHorn(4)};
+    }
+
+    private static BeetleData showcaseBeetle(Species s, Genome genome, Random r) {
+        BeetleData b = BeetleData.wildAdult(s, r);
+        b.sex = BeetleData.Sex.MALE;
+        b.genome = genome;
+        b.bloodline = Bloodline.of(genome);
+        b.weight = b.peakWeight = s.maleMaxW * (genome.sizeScore() > 0.9 ? 1.3 : 0.85);
+        b.sizeMm = com.example.beetle.core.BiologySimulator.computeSize(b, r);
+        b.jellyDays = 7;
+        return b;
     }
 }

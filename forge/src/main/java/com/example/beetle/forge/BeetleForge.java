@@ -8,6 +8,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +29,7 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -39,6 +44,10 @@ public class BeetleForge implements BeetleContent.Registrar {
             DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, BeetleContent.ID);
     private final DeferredRegister<EntityType<?>> entities =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BeetleContent.ID);
+    private final DeferredRegister<MenuType<?>> menus =
+            DeferredRegister.create(ForgeRegistries.MENU_TYPES, BeetleContent.ID);
+    private final DeferredRegister<RecipeSerializer<?>> serializers =
+            DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, BeetleContent.ID);
     private final DeferredRegister<CreativeModeTab> tabs =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BeetleContent.ID);
 
@@ -49,6 +58,8 @@ public class BeetleForge implements BeetleContent.Registrar {
         items.register(bus);
         blockEntities.register(bus);
         entities.register(bus);
+        menus.register(bus);
+        serializers.register(bus);
         tabs.register(bus);
         bus.addListener(this::attributes);
         bus.addListener(this::spawnPlacements);
@@ -66,9 +77,20 @@ public class BeetleForge implements BeetleContent.Registrar {
 
     @Override
     public <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(
-            String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<Block> block) {
-        return blockEntities.register(name,
-                () -> BlockEntityType.Builder.<T>of(factory::apply, block.get()).build(null));
+            String name, BiFunction<BlockPos, BlockState, T> factory, List<Supplier<Block>> list) {
+        return blockEntities.register(name, () -> BlockEntityType.Builder.<T>of(factory::apply,
+                list.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
+    }
+
+    @Override
+    public <T extends AbstractContainerMenu> Supplier<MenuType<T>> menu(String name, Supplier<MenuType<T>> factory) {
+        return menus.register(name, factory);
+    }
+
+    @Override
+    public <T extends Recipe<?>> Supplier<RecipeSerializer<T>> recipeSerializer(
+            String name, Supplier<RecipeSerializer<T>> factory) {
+        return serializers.register(name, factory);
     }
 
     @Override

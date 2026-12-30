@@ -1,0 +1,170 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "particle": "minecraft:block/white_concrete",
+  "tray": "minecraft:block/white_concrete"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    0,
+    1
+   ],
+   "to": [
+    15,
+    1,
+    15
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tray"
+    },
+    "south": {
+     "texture": "#tray"
+    },
+    "east": {
+     "texture": "#tray"
+    },
+    "west": {
+     "texture": "#tray"
+    },
+    "up": {
+     "texture": "#tray"
+    },
+    "down": {
+     "texture": "#tray"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    1,
+    1
+   ],
+   "to": [
+    15,
+    2,
+    2
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tray"
+    },
+    "south": {
+     "texture": "#tray"
+    },
+    "east": {
+     "texture": "#tray"
+    },
+    "west": {
+     "texture": "#tray"
+    },
+    "up": {
+     "texture": "#tray"
+    },
+    "down": {
+     "texture": "#tray"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    1,
+    14
+   ],
+   "to": [
+    15,
+    2,
+    15
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tray"
+    },
+    "south": {
+     "texture": "#tray"
+    },
+    "east": {
+     "texture": "#tray"
+    },
+    "west": {
+     "texture": "#tray"
+    },
+    "up": {
+     "texture": "#tray"
+    },
+    "down": {
+     "texture": "#tray"
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    1,
+    2
+   ],
+   "to": [
+    2,
+    2,
+    14
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tray"
+    },
+    "south": {
+     "texture": "#tray"
+    },
+    "east": {
+     "texture": "#tray"
+    },
+    "west": {
+     "texture": "#tray"
+    },
+    "up": {
+     "texture": "#tray"
+    },
+    "down": {
+     "texture": "#tray"
+    }
+   }
+  },
+  {
+   "from": [
+    14,
+    1,
+    2
+   ],
+   "to": [
+    15,
+    2,
+    14
+   ],
+   "faces": {
+    "north": {
+     "texture": "#tray"
+    },
+    "south": {
+     "texture": "#tray"
+    },
+    "east": {
+     "texture": "#tray"
+    },
+    "west": {
+     "texture": "#tray"
+    },
+    "up": {
+     "texture": "#tray"
+    },
+    "down": {
+     "texture": "#tray"
+    }
+   }
+  }
+ ]
+}

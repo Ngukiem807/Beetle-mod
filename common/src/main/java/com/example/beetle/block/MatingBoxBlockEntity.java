@@ -26,7 +26,7 @@ public class MatingBoxBlockEntity extends BeetleContainerBlockEntity {
 
     @Override
     protected void simulate(double days) {
-        Environment env = new Environment(airTemp, airTemp, humidity, 1, false);
+        Environment env = new Environment(airTemp, airTemp, humidity(), 1, false);
         for (BeetleData b : beetles) BiologySimulator.onBiologicalTick(b, env, days, rng);
 
         BeetleData male = find(BeetleData.Sex.MALE), female = find(BeetleData.Sex.FEMALE);

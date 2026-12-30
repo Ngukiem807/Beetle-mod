@@ -1,6 +1,8 @@
 package com.example.beetle.client;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.core.Deformity;
+import com.example.beetle.core.Genome;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -41,6 +43,9 @@ public final class BeetleRig {
     private final Map<String, ResourceLocation[]> skins = new HashMap<>();
     private final List<Part> parts = new ArrayList<>();
     private final List<Part> pupa = new ArrayList<>();
+    private float length = -1;
+    private static final ResourceLocation WHITE =
+            new ResourceLocation(BeetleContent.ID, "textures/item/beetle/white.png");
 
     public static BeetleRig get(String name) {
         return CACHE.computeIfAbsent(name, BeetleRig::load);
@@ -82,26 +87,99 @@ public final class BeetleRig {
 
     /** @param variant adult, teneral, mutant, pupa, egg, l1, l2, l3, prepupa */
     public void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay, Anim anim, String variant) {
+        render(pose, buffers, light, overlay, anim, variant, BeetleLook.PLAIN);
+    }
+
+    /** Chiều dài model (đầu sừng tới đuôi), đơn vị khối ở scale 1. */
+    public float length() {
+        if (length < 0) {
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            for (Part part : parts) {
+                if (part.group.equals("leg") || part.group.equals("wing") || part.group.equals("eye")) continue;
+                for (float[] box : part.boxes) {
+                    lo = Math.min(lo, box[2]);
+                    hi = Math.max(hi, box[5]);
+                }
+            }
+            length = hi > lo ? hi - lo : 1;
+        }
+        return length;
+    }
+
+    public void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay, Anim anim, String variant,
+                       BeetleLook look) {
         ResourceLocation[] skin = skins.get(variant);
         if (skin == null) return;
         for (Part part : variant.equals("pupa") ? pupa : parts) {
             if (part.group.equals("wing") && anim.open() <= 0) continue;
-            pose.pushPose();
-            pose.translate(part.px, part.py, part.pz);
-            animate(pose, part, anim);
-            pose.translate(-part.px, -part.py, -part.pz);
-            for (float[] box : part.boxes) {
-                VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(skin[(int) box[6]]));
-                float shade = anim.dead() ? 0.6f
-                        : anim.metallic() ? 0.86f + 0.14f * (float) Math.sin(anim.time() * 0.07 + box[2] * 9 + box[0] * 5)
-                        : 1f;
-                box(out, pose.last().pose(), pose.last().normal(), box, shade, light, overlay);
+            draw(pose, buffers, part, skin, anim, look, light, overlay, 0, 0);
+            // Đột biến chẻ ngọn: thêm một nhánh sừng/kìm thứ hai
+            if (look.shape() == Genome.Horn.SPLIT && part.group.equals("horn")) {
+                draw(pose, buffers, part, skin, anim, look, light, overlay, 0, 14);
+                draw(pose, buffers, part, skin, anim, look, light, overlay, 0, -14);
+            } else if (look.shape() == Genome.Horn.SPLIT && part.group.equals("mand")) {
+                draw(pose, buffers, part, skin, anim, look, light, overlay, -18, 0);
             }
-            pose.popPose();
         }
     }
 
-    private static void box(VertexConsumer out, Matrix4f m, Matrix3f n, float[] b, float shade, int light, int overlay) {
+    private void draw(PoseStack pose, MultiBufferSource buffers, Part part, ResourceLocation[] skin, Anim anim,
+                      BeetleLook look, int light, int overlay, float forkX, float forkY) {
+        boolean eye = part.group.equals("eye");
+        pose.pushPose();
+        pose.translate(part.px, part.py, part.pz);
+        animate(pose, part, anim, look);
+        rx(pose, forkX);
+        ry(pose, forkY);
+        deform(pose, part, look);
+        pose.translate(-part.px, -part.py, -part.pz);
+        for (float[] box : part.boxes) {
+            VertexConsumer out = buffers.getBuffer(
+                    RenderType.entityCutoutNoCull(eye ? WHITE : skin[(int) box[6]]));
+            float shade = anim.dead() ? 0.6f
+                    : anim.metallic() ? 0.86f + 0.14f * (float) Math.sin(anim.time() * 0.07 + box[2] * 9 + box[0] * 5)
+                    : 1f;
+            float r = eye ? look.eye().r : look.r(), g = eye ? look.eye().g : look.g(),
+                    b = eye ? look.eye().b : look.b();
+            box(out, pose.last().pose(), pose.last().normal(), box,
+                    Math.min(1, shade * r), Math.min(1, shade * g), Math.min(1, shade * b), light, overlay);
+        }
+        pose.popPose();
+    }
+
+    /** Dáng sừng/kìm theo gene và biến dạng do dị tật. */
+    private static void deform(PoseStack pose, Part p, BeetleLook look) {
+        Genome.Horn shape = look.shape();
+        Deformity bad = look.deformity();
+        switch (p.group) {
+            case "horn" -> {
+                float len = look.weapon(), thick = (float) Math.sqrt(len);
+                pose.scale(thick * (shape == Genome.Horn.WIDE ? 1.45f : 1), thick, len);
+                if (shape == Genome.Horn.HOOKED) rx(pose, 16);
+                if (bad == Deformity.CURVED_HORN) ry(pose, 22);
+            }
+            case "mand" -> {
+                int side = p.index == 0 ? -1 : 1;
+                float len = look.weapon();
+                if (bad == Deformity.ASYMMETRIC_MANDIBLE && p.index == 0) len *= 0.6f;
+                if (shape == Genome.Horn.WIDE) ry(pose, side * 14);
+                if (shape == Genome.Horn.HOOKED) ry(pose, -side * 14);
+                if (bad == Deformity.CURVED_HORN) rx(pose, 15);
+                pose.scale((float) Math.sqrt(len), 1, len);
+            }
+            case "ely" -> {
+                if (bad == Deformity.WRINKLED_ELYTRA) {
+                    rz(pose, p.index == 0 ? 5 : -4);
+                    pose.scale(0.95f, 0.86f, 0.93f);
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private static void box(VertexConsumer out, Matrix4f m, Matrix3f n, float[] b, float cr, float cg, float cb,
+                            int light, int overlay) {
+        float[] shade = {cr, cg, cb};
         float x0 = b[0], y0 = b[1], z0 = b[2], x1 = b[3], y1 = b[4], z1 = b[5], uo = b[7];
         // texture 16 pixel phủ 16 pixel model (0,8 đơn vị)
         float dx = (x1 - x0) * 1.25f, dy = (y1 - y0) * 1.25f, dz = (z1 - z0) * 1.25f;
@@ -114,10 +192,10 @@ public final class BeetleRig {
     }
 
     private static void quad(VertexConsumer out, Matrix4f m, Matrix3f n, float[] p, float u0, float u, float v,
-                             float nx, float ny, float nz, float c, int light, int overlay) {
+                             float nx, float ny, float nz, float[] c, int light, int overlay) {
         for (int k = 0; k < 4; k++) {
             out.vertex(m, p[k * 3], p[k * 3 + 1], p[k * 3 + 2])
-                    .color(c, c, c, 1f)
+                    .color(c[0], c[1], c[2], 1f)
                     .uv(k < 2 ? u0 : u0 + u, k == 1 || k == 2 ? v : 0)
                     .overlayCoords(overlay)
                     .uv2(light)
@@ -126,7 +204,7 @@ public final class BeetleRig {
         }
     }
 
-    private static void animate(PoseStack pose, Part p, Anim a) {
+    private static void animate(PoseStack pose, Part p, Anim a, BeetleLook look) {
         float t = a.time();
         int i = p.index;
         switch (p.group) {
@@ -148,7 +226,7 @@ public final class BeetleRig {
                 }
             }
             case "ely" -> {
-                if (a.open() > 0) {
+                if (a.open() > 0 && !look.closedElytra()) { // bọ hoa bay mà vẫn khép cánh cứng
                     ry(pose, (i == 0 ? 1 : -1) * a.open() * 30);
                     rx(pose, a.open() * 40);
                 }
@@ -161,7 +239,9 @@ public final class BeetleRig {
             case "seg" -> { // ấu trùng: sóng co bóp chạy dọc thân
                 if (!a.dead()) {
                     float wave = (float) Math.sin(t * 0.12 - i * 0.7);
-                    pose.translate(0, Math.max(0, wave) * 0.035f * a.walk(), 0);
+                    // cong chữ C và nhấp đầu gặm mùn
+                    pose.translate(0.012f * (i - 3) * (i - 3) * a.walk(), Math.max(0, wave) * 0.035f * a.walk(), 0);
+                    if (i == 0) pose.translate(0, (float) Math.abs(Math.sin(t * 0.45)) * -0.03f * a.walk(), 0);
                     float s = 1 + 0.05f * wave * a.walk();
                     pose.scale(s, s, s);
                 }

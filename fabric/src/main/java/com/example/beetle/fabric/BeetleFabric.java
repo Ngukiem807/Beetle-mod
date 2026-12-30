@@ -22,6 +22,10 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,6 +38,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -78,10 +83,24 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
 
     @Override
     public <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(
-            String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<Block> block) {
+            String name, BiFunction<BlockPos, BlockState, T> factory, List<Supplier<Block>> list) {
         BlockEntityType<T> type = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, id(name),
-                FabricBlockEntityTypeBuilder.<T>create(factory::apply, block.get()).build());
+                FabricBlockEntityTypeBuilder.<T>create(factory::apply,
+                        list.stream().map(Supplier::get).toArray(Block[]::new)).build());
         return () -> type;
+    }
+
+    @Override
+    public <T extends AbstractContainerMenu> Supplier<MenuType<T>> menu(String name, Supplier<MenuType<T>> factory) {
+        MenuType<T> type = Registry.register(BuiltInRegistries.MENU, id(name), factory.get());
+        return () -> type;
+    }
+
+    @Override
+    public <T extends Recipe<?>> Supplier<RecipeSerializer<T>> recipeSerializer(
+            String name, Supplier<RecipeSerializer<T>> factory) {
+        RecipeSerializer<T> serializer = Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, id(name), factory.get());
+        return () -> serializer;
     }
 
     @Override
