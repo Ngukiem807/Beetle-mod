@@ -2,6 +2,7 @@ package com.example.beetle.item;
 
 import com.example.beetle.client.ClientScreens;
 import com.example.beetle.core.BeetleData;
+import com.example.beetle.data.RecordStore;
 import com.example.beetle.entity.BeetleEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -32,6 +33,8 @@ public class MeasureToolItem extends Item {
         if (level.isClientSide) {
             if (data != null) ClientScreens.openMeasure(data, kind);
             else player.displayClientMessage(Component.literal("Cầm bọ hoặc ấu trùng ở tay còn lại."), true);
+        } else if (kind != Kind.GENES) {
+            RecordStore.submit(player, data); // cân, thước tự lưu kỷ lục
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -40,7 +43,11 @@ public class MeasureToolItem extends Item {
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
                                                   InteractionHand hand) {
         if (!(target instanceof BeetleEntity beetle)) return InteractionResult.PASS;
-        if (player.level().isClientSide && beetle.beetle() != null) ClientScreens.openMeasure(beetle.beetle(), kind);
+        if (player.level().isClientSide) {
+            if (beetle.beetle() != null) ClientScreens.openMeasure(beetle.beetle(), kind);
+        } else if (kind != Kind.GENES) {
+            RecordStore.submit(player, beetle.beetle());
+        }
         return InteractionResult.sidedSuccess(player.level().isClientSide);
     }
 }

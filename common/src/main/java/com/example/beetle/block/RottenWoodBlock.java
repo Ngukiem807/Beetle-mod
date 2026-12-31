@@ -2,9 +2,9 @@ package com.example.beetle.block;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
+import com.example.beetle.core.Habitat;
 import com.example.beetle.core.Species;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -14,8 +14,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.Random;
 
 /** Gỗ mục trắng. Khối mọc tự nhiên (natural=true) có thể chứa bọ F0. */
@@ -40,9 +38,8 @@ public class RottenWoodBlock extends Block {
         Random rng = new Random();
         float roll = rng.nextFloat();
         if (roll >= 0.35f) return;
-        boolean jungle = level.getBiome(pos).is(BiomeTags.IS_JUNGLE);
-        List<Species> pool = Arrays.stream(Species.values()).filter(x -> x.jungle == jungle).toList();
-        Species s = pool.get(rng.nextInt(pool.size()));
+        Species s = Habitat.pick(Climate.region(level, pos), x -> true, rng); // đúng loài của biome
+        if (s == null) s = Species.KABUTO;
         BeetleData data = roll < 0.07f ? BeetleData.wildAdult(s, rng) : BeetleData.wildLarva(s, rng);
         popResource(level, pos, BeetleContent.beetleStack(data));
     }

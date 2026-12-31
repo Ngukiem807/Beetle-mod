@@ -1,6 +1,7 @@
 package com.example.beetle.item;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.data.RecordStore;
 import com.example.beetle.entity.BeetleEntity;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -58,6 +59,7 @@ public class InsectNetItem extends Item {
     private static void capture(ItemStack net, Player player, BeetleEntity beetle, InteractionHand hand) {
         if (!beetle.isAlive() || beetle.beetle() == null) return;
         beetle.disturbBeforeCatch();
+        RecordStore.see(player, beetle.beetle().species);
         ItemStack caught = BeetleContent.beetleStack(beetle.beetle());
         if (!player.getInventory().add(caught)) player.drop(caught, false);
         player.level().playSound(null, beetle.getX(), beetle.getY(), beetle.getZ(),

@@ -22,21 +22,21 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Bẫy bọ F0. Bẫy trái cây cần mồi (hỏng sau 2 ngày Minecraft); bẫy đèn chỉ chạy ban đêm,
- * phải thấy trời và có tín hiệu redstone hoặc bột glowstone.
+ * Bẫy bọ F0. Cả hai loại đều phải đặt mồi lure mới dẫn dụ được bọ (bẫy trái cây: 2 ngày Minecraft
+ * mỗi mồi, bẫy đèn: 1 ngày). Bẫy đèn chỉ chạy ban đêm, thấy trời và có redstone hoặc bột glowstone.
  * LOOK: trái cây 0 trống, 1 có mồi, 2 có mồi + bọ, 3 hết mồi còn bọ.
  *       đèn      0 tắt, 1 sáng, 2 sáng + bọ, 3 tắt còn bọ.
  */
 public class TrapBlockEntity extends BeetleBlockEntity {
     private static final int CAPACITY = 4;
     private static final int INTERVAL = 200;
-    private static final int BAIT_TICKS = 2 * BioTime.TICKS_PER_MC_DAY;
     private static final int DUST_TICKS = 12000, MAX_FUEL = 48000;
 
     private final boolean lightTrap;
     private final List<BeetleData> catches = new ArrayList<>();
     private final Random rng = new Random();
-    private int supply; // tick mồi hoặc tick nhiên liệu còn lại
+    private int supply; // bẫy đèn: tick nhiên liệu còn lại
+    private int lure;   // tick mồi lure còn lại
     private boolean active;
 
     private TrapBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, boolean lightTrap) {
@@ -61,10 +61,12 @@ public class TrapBlockEntity extends BeetleBlockEntity {
             active = night && level.canSeeSky(worldPosition.above()) && (powered || supply > 0);
             if (active && !powered) supply = Math.max(0, supply - INTERVAL);
         } else {
-            active = supply > 0;
-            supply = Math.max(0, supply - INTERVAL);
+            active = lure > 0;
         }
-        if (active && catches.size() < CAPACITY && rng.nextDouble() < chance(night)) attract(night);
+        if (active && lure > 0) {
+            lure = Math.max(0, lure - INTERVAL);
+            if (catches.size() < CAPACITY && rng.nextDouble() < chance(night)) attract(night);
+        }
         sync(look());
     }
 
@@ -83,7 +85,7 @@ public class TrapBlockEntity extends BeetleBlockEntity {
 
     /** Đèn hút bọ hung và kẹp kìm; trái cây hút mọi nhóm, ban ngày chỉ có bọ hoa. */
     private void attract(boolean night) {
-        Species s = Habitat.pick(Climate.zone(level, worldPosition), x -> {
+        Species s = Habitat.pick(Climate.region(level, worldPosition), x -> {
             boolean flower = x.family == Species.Family.CETONIINAE;
             return lightTrap ? !flower : night || flower;
         }, rng);
@@ -92,14 +94,9 @@ public class TrapBlockEntity extends BeetleBlockEntity {
 
     private int look() {
         boolean caught = !catches.isEmpty();
-        boolean on = lightTrap ? active : supply > 0;
+        boolean on = lightTrap ? active : lure > 0;
         if (on) return caught ? 2 : 1;
         return caught ? 3 : 0;
-    }
-
-    private static boolean isBait(ItemStack stack) {
-        return stack.is(Items.APPLE) || stack.is(Items.MELON_SLICE)
-                || stack.is(Items.SWEET_BERRIES) || stack.is(Items.GLOW_BERRIES);
     }
 
     @Override
@@ -107,14 +104,16 @@ public class TrapBlockEntity extends BeetleBlockEntity {
         if (stack.is(BeetleContent.DEBUG_CLOCK.get()) && player.getAbilities().instabuild) {
             if (catches.size() < CAPACITY) attract(true);
             say(player, "Đã thử một lượt dẫn dụ.");
-        } else if (!lightTrap && isBait(stack)) {
-            if (supply > BAIT_TICKS / 2) {
+        } else if (stack.is(BeetleContent.BEETLE_LURE.get())) {
+            int full = (lightTrap ? 1 : 2) * BioTime.TICKS_PER_MC_DAY;
+            if (lure > full / 2) {
                 say(player, "Mồi trong bẫy còn tốt.");
                 return true;
             }
-            supply = BAIT_TICKS;
+            lure = full;
             consume(stack, player);
-            say(player, "Đã đặt mồi. Trái cây sẽ lên men và dẫn dụ bọ.");
+            say(player, lightTrap ? "Đã đặt mồi lure. Đèn cần thêm bột glowstone hoặc redstone."
+                    : "Đã đặt mồi lure, mùi lên men sẽ dẫn dụ bọ.");
         } else if (lightTrap && stack.is(Items.GLOWSTONE_DUST)) {
             if (supply + DUST_TICKS > MAX_FUEL) {
                 say(player, "Đèn đã đầy nhiên liệu.");
@@ -139,10 +138,11 @@ public class TrapBlockEntity extends BeetleBlockEntity {
             sync(look());
             return;
         }
-        double minutes = supply / 1200.0;
+        String bait = lure > 0 ? String.format(Locale.ROOT, "mồi còn %.1f phút", lure / 1200.0)
+                : "CHƯA CÓ MỒI LURE";
         say(player, lightTrap
-                ? String.format(Locale.ROOT, "Bẫy đèn | nhiên liệu %.1f phút | chưa có bọ", minutes)
-                : String.format(Locale.ROOT, "Bẫy trái cây | mồi còn %.1f phút | chưa có bọ", minutes));
+                ? String.format(Locale.ROOT, "Bẫy đèn | %s | nhiên liệu %.1f phút", bait, supply / 1200.0)
+                : "Bẫy trái cây | " + bait);
     }
 
     @Override
@@ -160,6 +160,7 @@ public class TrapBlockEntity extends BeetleBlockEntity {
         for (BeetleData b : catches) list.add(b.save());
         tag.put("Catches", list);
         tag.putInt("Supply", supply);
+        tag.putInt("Lure", lure);
     }
 
     @Override
@@ -169,5 +170,6 @@ public class TrapBlockEntity extends BeetleBlockEntity {
         ListTag list = tag.getList("Catches", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) catches.add(BeetleData.load(list.getCompound(i)));
         supply = tag.getInt("Supply");
+        lure = tag.getInt("Lure");
     }
 }

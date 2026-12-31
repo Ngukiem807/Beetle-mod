@@ -11,6 +11,7 @@ import com.example.beetle.core.Stage;
 import com.example.beetle.entity.BeetleEntity;
 import com.example.beetle.item.BeetleItem;
 import com.example.beetle.item.BeetleSpawnEggs;
+import com.example.beetle.item.EncyclopediaItem;
 import com.example.beetle.item.FloralFoamItem;
 import com.example.beetle.item.InsectNetItem;
 import com.example.beetle.item.MeasureToolItem;
@@ -84,7 +85,8 @@ public final class BeetleContent {
     public static Supplier<Item> BEETLE, SPAWN_EGG, INSECT_NET, DIGITAL_SCALE, DIGITAL_CALIPER, GENE_ANALYZER,
             WATER_SPRAYER, MANDIBLE_TIE, SOIL_SCOOP, CELL_CARVER, FLORAL_FOAM, MITE_TREATMENT, PEAT_MOSS,
             ADDITIVE_POWDER, BEETLE_JELLY, PROTEIN_JELLY, FLAKE_SOIL, SUPER_FLAKE_SOIL, FRESH_FLAKE_SOIL,
-            SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, KINSHI_BOTTLE, ARTIFICIAL_CELL;
+            SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, KINSHI_BOTTLE, ARTIFICIAL_CELL,
+            BEETLE_LURE, ENCYCLOPEDIA;
 
     private static final List<Supplier<Item>> ITEM_TAB = new ArrayList<>();
 
@@ -156,6 +158,9 @@ public final class BeetleContent {
         BEETLE = r.item("beetle", () -> new BeetleItem(new Item.Properties().stacksTo(1)));
         SPAWN_EGG = r.spawnEgg("beetle_spawn_egg", BEETLE_ENTITY, 0x2b1a10, 0xc89a2c);
         INSECT_NET = listed(r, "insect_net", () -> new InsectNetItem(new Item.Properties().durability(128)));
+        ENCYCLOPEDIA = listed(r, "beetle_encyclopedia",
+                () -> new EncyclopediaItem(new Item.Properties().stacksTo(1)));
+        BEETLE_LURE = stack(r, "beetle_lure");
         DIGITAL_SCALE = measure(r, "digital_scale", MeasureToolItem.Kind.SCALE);
         DIGITAL_CALIPER = measure(r, "digital_caliper", MeasureToolItem.Kind.CALIPER);
         GENE_ANALYZER = measure(r, "gene_analyzer", MeasureToolItem.Kind.GENES);

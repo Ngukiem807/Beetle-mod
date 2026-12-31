@@ -3,22 +3,63 @@ package com.example.beetle.block;
 import com.example.beetle.core.Habitat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Nhiệt độ không khí: biome, lò đang cháy, băng/tuyết, tủ mát. */
 public final class Climate {
     private Climate() {}
 
-    /** Sinh cảnh để chọn loài bọ hoang dã. */
-    public static Habitat.Zone zone(LevelReader level, BlockPos pos) {
+    private static final Map<ResourceKey<Biome>, Habitat.Region> REGIONS = new LinkedHashMap<>();
+
+    @SafeVarargs
+    private static void map(Habitat.Region region, ResourceKey<Biome>... biomes) {
+        for (ResourceKey<Biome> biome : List.of(biomes)) REGIONS.put(biome, region);
+    }
+
+    static {
+        map(Habitat.Region.JUNGLE, Biomes.JUNGLE);
+        map(Habitat.Region.SPARSE_JUNGLE, Biomes.SPARSE_JUNGLE);
+        map(Habitat.Region.BAMBOO_JUNGLE, Biomes.BAMBOO_JUNGLE);
+        map(Habitat.Region.MANGROVE, Biomes.MANGROVE_SWAMP);
+        map(Habitat.Region.SWAMP, Biomes.SWAMP);
+        map(Habitat.Region.FOREST, Biomes.FOREST);
+        map(Habitat.Region.FLOWER_FOREST, Biomes.FLOWER_FOREST);
+        map(Habitat.Region.BIRCH_FOREST, Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST);
+        map(Habitat.Region.DARK_FOREST, Biomes.DARK_FOREST);
+        map(Habitat.Region.PLAINS, Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS);
+        map(Habitat.Region.CHERRY_GROVE, Biomes.CHERRY_GROVE);
+        map(Habitat.Region.MOUNTAIN, Biomes.MEADOW, Biomes.WINDSWEPT_FOREST, Biomes.WINDSWEPT_HILLS,
+                Biomes.WINDSWEPT_GRAVELLY_HILLS);
+        map(Habitat.Region.TAIGA, Biomes.TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA);
+        map(Habitat.Region.SNOWY, Biomes.SNOWY_TAIGA, Biomes.GROVE);
+        map(Habitat.Region.SAVANNA, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.WINDSWEPT_SAVANNA);
+        map(Habitat.Region.BADLANDS, Biomes.BADLANDS, Biomes.WOODED_BADLANDS, Biomes.ERODED_BADLANDS);
+    }
+
+    /** Vùng phân bố bọ tại vị trí này, null nếu biome không có bọ (biển, sa mạc...). */
+    public static Habitat.Region region(LevelReader level, BlockPos pos) {
         Holder<Biome> biome = level.getBiome(pos);
-        return Habitat.zone(biome.is(BiomeTags.IS_JUNGLE), biome.value().getBaseTemperature());
+        for (Map.Entry<ResourceKey<Biome>, Habitat.Region> e : REGIONS.entrySet()) {
+            if (biome.is(e.getKey())) return e.getValue();
+        }
+        // biome của mod khác: đoán theo tag
+        if (biome.is(BiomeTags.IS_JUNGLE)) return Habitat.Region.JUNGLE;
+        if (biome.is(BiomeTags.IS_FOREST)) return Habitat.Region.FOREST;
+        if (biome.is(BiomeTags.IS_TAIGA)) return Habitat.Region.TAIGA;
+        if (biome.is(BiomeTags.IS_SAVANNA)) return Habitat.Region.SAVANNA;
+        return null;
     }
 
     public static double airTemp(Level level, BlockPos pos) {

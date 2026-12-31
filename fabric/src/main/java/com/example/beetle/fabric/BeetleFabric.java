@@ -58,13 +58,14 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
                 ResourceKey.create(Registries.PLACED_FEATURE, id("white_rotten_wood")));
 
         // Trùng trọng số với forge/biome_modifier/spawn_*.json
-        spawn(BiomeTags.IS_JUNGLE, 20);
-        spawn(BiomeTags.IS_FOREST, 12);
-        spawn(BiomeTags.IS_TAIGA, 6);
-        spawn(BiomeTags.IS_SAVANNA, 6);
+        spawn("beetle_rich", 20);
+        spawn("beetle_common", 12);
+        spawn("beetle_sparse", 6);
+        spawn("beetle_arid", 6);
     }
 
-    private static void spawn(TagKey<Biome> biomes, int weight) {
+    private static void spawn(String tag, int weight) {
+        TagKey<Biome> biomes = TagKey.create(Registries.BIOME, id(tag));
         BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
                 BeetleContent.BEETLE_ENTITY.get(), weight, 1, 2);
     }

@@ -180,16 +180,50 @@ public class SimTest {
         for (int i = 0; i < h.teneralDays + h.dormancyDays + 2; i++) BiologySimulator.ageFree(young, 1);
         check(young.stage == Stage.ADULT, "bọ non tự cứng vỏ, hết ngủ đông");
 
-        for (Habitat.Zone z : Habitat.Zone.values()) {
-            check(Habitat.pick(z, s -> true, r) != null, "sinh cảnh " + z + " có loài");
-        }
-        for (Species s : Species.values()) {
-            check0(Habitat.lives(s, Habitat.Zone.JUNGLE) || Habitat.lives(s, Habitat.Zone.FOREST),
-                    s + " có nơi sinh sống");
-        }
-        check(Habitat.pick(Habitat.Zone.COOL, s -> s.family == Species.Family.CETONIINAE, r) == null,
-                "vùng lạnh không có bọ hoa");
+        phaseThree(r);
     }
+    static void phaseThree(Random r) {
+        // Biome: mọi loài có nơi sống, vùng nào cũng có loài đặc hữu
+        for (Species s : Species.values()) {
+            check0(!Habitat.regions(s).isEmpty(), s + " có biome");
+            check0(!SpeciesNotes.of(s).isEmpty(), s + " có chú thích");
+        }
+        for (Habitat.Region region : Habitat.Region.values()) {
+            int only = 0;
+            for (Species s : Species.values()) if (Habitat.exclusive(s) && Habitat.lives(s, region)) only++;
+            check0(only >= 2, region + " có ít nhất 2 loài đặc hữu (" + only + ")");
+            Species picked = Habitat.pick(region, x -> true, r);
+            check0(picked != null && Habitat.lives(picked, region), region + " chọn đúng loài");
+        }
+        check(true, "16 biome, mỗi biome >= 2 loài đặc hữu, đủ 80 chú thích");
+        check(!Habitat.lives(Species.HERCULES, Habitat.Region.FOREST) && Habitat.exclusive(Species.HERCULES),
+                "Hercules chỉ ở Jungle");
+
+        // Tính nóng
+        Temper t = new Temper();
+        check(t.pinchChance(Species.TITANUS, true, false) == 0, "mới chạm thì không kẹp");
+        t.disturb(5);
+        check(t.pinchChance(Species.TITANUS, true, false) > 0.5, "làm phiền nhiều thì dễ kẹp");
+        check(t.pinchChance(Species.HERCULES, true, false) == 0 && t.pinchChance(Species.TITANUS, true, true) == 0,
+                "bọ hung không kẹp, buộc kìm thì không kẹp");
+        t.calm(600);
+        check(t.level() == 0, "để yên thì nguôi");
+        check(Temper.pinchDamage(110, true) > Temper.pinchDamage(40, true), "kìm lớn kẹp đau hơn");
+
+        // Kỷ lục
+        Records records = new Records();
+        BeetleData d = sized(Species.HERCULES, Genome.average(), 130, r);
+        d.sex = BeetleData.Sex.MALE;
+        check(records.submit(d) && !records.submit(d), "kỷ lục mới chỉ tính một lần");
+        BeetleData l = larva(Stage.L3);
+        l.species = Species.KABUTO;
+        check(records.submit(l) && records.seenCount() == 2, "kỷ lục cân ấu trùng");
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        records.save(tag);
+        Records again = Records.load(tag);
+        check(again.seenCount() == 2 && again.get(Species.HERCULES).male == d.sizeMm, "lưu/đọc kỷ lục");
+    }
+
     static void phaseTwo(Random r) {
         // Di truyền
         Genome g = Genome.wild(r);

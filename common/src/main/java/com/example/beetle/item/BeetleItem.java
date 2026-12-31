@@ -14,6 +14,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -28,6 +32,30 @@ import java.util.Random;
 
 public class BeetleItem extends Item {
     private static final int CARRY_INTERVAL = 600;
+
+    /** Chuột phải vào không khí: cho bọ trưởng thành bò lên người. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        ItemStack other = player.getItemInHand(
+                hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        BeetleData data = read(stack);
+        if (other.getItem() instanceof MeasureToolItem || data == null || !data.isAlive() || data.stage != Stage.ADULT
+                || getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS) {
+            return InteractionResultHolder.pass(stack);
+        }
+        if (!level.isClientSide) {
+            BeetleEntity beetle = BeetleContent.BEETLE_ENTITY.get().create(level);
+            if (beetle == null) return InteractionResultHolder.pass(stack);
+            beetle.moveTo(player.getX(), player.getY() + 0.5, player.getZ(), player.getYRot() + 180, 0);
+            beetle.setBeetle(data);
+            beetle.setReleased(true);
+            if (!beetle.climbOnto(player)) return InteractionResultHolder.pass(stack);
+            level.addFreshEntity(beetle);
+            if (!player.getAbilities().instabuild) stack.shrink(1);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
 
     /** Shift + chuột phải lên khối: thả bọ đã vũ hoá ra ngoài. */
     @Override

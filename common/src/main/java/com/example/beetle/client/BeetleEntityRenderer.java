@@ -11,6 +11,8 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Locale;
 
@@ -44,15 +46,35 @@ public class BeetleEntityRenderer extends EntityRenderer<BeetleEntity> {
             float gait = entity.walkAnimation.position(partialTick) * 2.5f;
 
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot)));
-            if (climbing) { // đầu hướng lên, bụng áp vào thân cây
-                pose.translate(0, entity.getBbHeight() * 0.5, entity.getBbWidth() * 0.5);
+            float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+            Player carrier = entity.carrier();
+            if (carrier != null) { // bám khít theo người cõng, không giật theo tick
+                float carrierYaw = Mth.rotLerp(partialTick, carrier.yBodyRotO, carrier.yBodyRot);
+                float age = entity.clingAge() + partialTick;
+                Vec3 offset = entity.clingOffset(age, carrierYaw, carrier.getBbHeight() / 1.8f);
+                pose.translate(
+                        Mth.lerp(partialTick, carrier.xOld, carrier.getX()) + offset.x
+                                - Mth.lerp(partialTick, entity.xOld, entity.getX()),
+                        Mth.lerp(partialTick, carrier.yOld, carrier.getY()) + offset.y
+                                - Mth.lerp(partialTick, entity.yOld, entity.getY()),
+                        Mth.lerp(partialTick, carrier.zOld, carrier.getZ()) + offset.z
+                                - Mth.lerp(partialTick, entity.zOld, entity.getZ()));
+                climbing = entity.clingUpright(age);
+                bodyYaw = climbing ? carrierYaw + 180 : carrierYaw;
+                open = 0;
+                walk = 0.7f;
+                gait = age * 0.8f;
+            }
+            pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+            if (climbing) { // đầu hướng lên, bụng áp vào thân cây hoặc người
+                if (carrier == null) pose.translate(0, entity.getBbHeight() * 0.5, entity.getBbWidth() * 0.5);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
             }
             pose.scale(scale, scale, scale);
+            float time = entity.isSnapping() ? (entity.tickCount + partialTick) * 12 : entity.tickCount + partialTick;
             BeetleRig.get(rig).render(pose, buffers, light,
                     OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(entity.hurtTime > 0)),
-                    new BeetleRig.Anim(entity.tickCount + partialTick, walk, gait, open,
+                    new BeetleRig.Anim(time, walk, gait, open,
                             entity.isDeadOrDying(), b.species.metallic || mutant),
                     variant, look);
             pose.popPose();
