@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "side": "beetlebreeding:block/mixer_side",
+  "top": "beetlebreeding:block/mixer_top",
+  "bottom": "beetlebreeding:block/mixer_top"
+ }
+}

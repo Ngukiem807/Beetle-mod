@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "beetlebreeding:block/beetle_rack"
+  },
+  "facing=east": {
+   "model": "beetlebreeding:block/beetle_rack",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "beetlebreeding:block/beetle_rack",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "beetlebreeding:block/beetle_rack",
+   "y": 270
+  }
+ }
+}

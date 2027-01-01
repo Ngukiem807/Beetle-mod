@@ -213,7 +213,8 @@ public class BeetleEntity extends PathfinderMob {
         if (data == null) {
             setBeetle(wildAt((ServerLevelAccessor) level(), blockPosition(), new Random(random.nextLong())));
         }
-        if (tickCount % AGE_INTERVAL != 0 || !data.isAlive()) return;
+        // bọ hoang không già đi trong tự nhiên (không tự biến mất); đã bắt/nuôi thì vẫn theo vòng đời
+        if (tickCount % AGE_INTERVAL != 0 || !data.isAlive() || !data.reared) return;
         Stage before = data.stage;
         BiologySimulator.ageFree(data, AGE_INTERVAL / BioTime.TICKS_PER_BIO_DAY);
         if (!data.isAlive()) {
@@ -738,7 +739,11 @@ public class BeetleEntity extends PathfinderMob {
     }
 
     @Override
-    public boolean removeWhenFarAway(double distanceSquared) { return !released; }
+    public boolean removeWhenFarAway(double distanceSquared) { return false; }
+
+    /** Không despawn, giống vật nuôi. */
+    @Override
+    public boolean requiresCustomPersistence() { return true; }
 
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }

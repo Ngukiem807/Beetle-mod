@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_column",
+ "textures": {
+  "side": "beetlebreeding:block/dead_conifer_side2",
+  "end": "beetlebreeding:block/conifer_log_end"
+ }
+}

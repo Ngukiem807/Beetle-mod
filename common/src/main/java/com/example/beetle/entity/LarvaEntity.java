@@ -253,7 +253,8 @@ public class LarvaEntity extends PathfinderMob {
     }
 
     @Override public boolean isAlwaysExperienceDropper() { return true; }
-    @Override public boolean removeWhenFarAway(double distanceSquared) { return data == null || !data.reared; }
+    @Override public boolean removeWhenFarAway(double distanceSquared) { return false; }
+    @Override public boolean requiresCustomPersistence() { return true; }
     @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
     @Override public MobType getMobType() { return MobType.ARTHROPOD; }
 

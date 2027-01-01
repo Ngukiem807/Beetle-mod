@@ -44,5 +44,20 @@
  "item.beetlebreeding.additive_powder": "Bột dinh dưỡng",
  "item.beetlebreeding.super_flake_soil": "Mùn Super Flake",
  "item.beetlebreeding.beetle_encyclopedia": "Sổ tay bách khoa bọ cánh cứng",
- "item.beetlebreeding.beetle_lure": "Mồi lure dẫn dụ bọ"
+ "item.beetlebreeding.beetle_lure": "Mồi lure dẫn dụ bọ",
+ "block.beetlebreeding.beetle_rack": "Kệ nuôi bọ",
+ "block.beetlebreeding.specimen_frame": "Khung tiêu bản",
+ "block.beetlebreeding.beetle_corpse": "Xác bọ",
+ "block.beetlebreeding.dead_log": "Thân gỗ chết",
+ "block.beetlebreeding.dead_conifer_log": "Thân gỗ thông chết",
+ "block.beetlebreeding.conifer_rotten_wood": "Gỗ thông mục",
+ "block.beetlebreeding.auto_humidifier": "Máy cấp ẩm tự động",
+ "block.beetlebreeding.auto_mixer": "Máy trộn mùn",
+ "block.beetlebreeding.beetle_arena": "Đấu trường bọ",
+ "item.beetlebreeding.chitin": "Vỏ kitin",
+ "item.beetlebreeding.conifer_flake_soil": "Mùn gỗ thông",
+ "item.beetlebreeding.conifer_sawdust": "Mùn cưa gỗ thông",
+ "item.beetlebreeding.ethanol": "Cồn ngâm tiêu bản",
+ "item.beetlebreeding.frass": "Phân ấu trùng",
+ "item.beetlebreeding.microscope": "Kính hiển vi"
 }

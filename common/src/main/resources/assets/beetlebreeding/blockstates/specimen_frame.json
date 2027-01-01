@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "beetlebreeding:block/specimen_frame"
+  },
+  "facing=east": {
+   "model": "beetlebreeding:block/specimen_frame",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "beetlebreeding:block/specimen_frame",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "beetlebreeding:block/specimen_frame",
+   "y": 270
+  }
+ }
+}

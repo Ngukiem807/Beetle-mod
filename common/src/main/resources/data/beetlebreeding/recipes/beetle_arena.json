@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "SDS",
+  "LLL"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:stick"
+  },
+  "D": {
+   "item": "beetlebreeding:sawdust"
+  },
+  "L": {
+   "tag": "minecraft:logs"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:beetle_arena",
+  "count": 1
+ }
+}

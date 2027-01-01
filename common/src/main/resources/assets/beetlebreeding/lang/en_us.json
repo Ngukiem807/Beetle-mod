@@ -44,5 +44,20 @@
  "item.beetlebreeding.additive_powder": "Additive Powder",
  "item.beetlebreeding.super_flake_soil": "Super Flake Substrate",
  "item.beetlebreeding.beetle_encyclopedia": "Beetle Encyclopedia",
- "item.beetlebreeding.beetle_lure": "Beetle Lure Bait"
+ "item.beetlebreeding.beetle_lure": "Beetle Lure Bait",
+ "block.beetlebreeding.beetle_rack": "Beetle Rack",
+ "block.beetlebreeding.specimen_frame": "Specimen Frame",
+ "block.beetlebreeding.beetle_corpse": "Beetle Remains",
+ "block.beetlebreeding.dead_log": "Dead Log",
+ "block.beetlebreeding.dead_conifer_log": "Dead Conifer Log",
+ "block.beetlebreeding.conifer_rotten_wood": "Rotten Conifer Wood",
+ "block.beetlebreeding.auto_humidifier": "Auto Humidifier",
+ "block.beetlebreeding.auto_mixer": "Substrate Mixer",
+ "block.beetlebreeding.beetle_arena": "Beetle Arena",
+ "item.beetlebreeding.chitin": "Chitin",
+ "item.beetlebreeding.conifer_flake_soil": "Conifer Flake Soil",
+ "item.beetlebreeding.conifer_sawdust": "Conifer Sawdust",
+ "item.beetlebreeding.ethanol": "Ethanol",
+ "item.beetlebreeding.frass": "Frass",
+ "item.beetlebreeding.microscope": "Microscope"
 }

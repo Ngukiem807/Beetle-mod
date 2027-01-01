@@ -1,0 +1,41 @@
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "f": "beetlebreeding:block/frame_board",
+  "particle": "beetlebreeding:block/frame_board"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    1,
+    13
+   ],
+   "to": [
+    15,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#f"
+    },
+    "down": {
+     "texture": "#f"
+    },
+    "north": {
+     "texture": "#f"
+    },
+    "south": {
+     "texture": "#f"
+    },
+    "east": {
+     "texture": "#f"
+    },
+    "west": {
+     "texture": "#f"
+    }
+   }
+  }
+ ]
+}

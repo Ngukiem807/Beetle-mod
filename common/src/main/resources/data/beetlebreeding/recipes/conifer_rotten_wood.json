@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "SS",
+  "SS"
+ ],
+ "key": {
+  "S": {
+   "item": "beetlebreeding:conifer_sawdust"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:conifer_rotten_wood",
+  "count": 1
+ }
+}

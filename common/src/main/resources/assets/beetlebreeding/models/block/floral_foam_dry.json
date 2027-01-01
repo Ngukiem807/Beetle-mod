@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:block/cube_all",
+ "textures": {
+  "all": "beetlebreeding:block/foam_dry"
+ }
+}

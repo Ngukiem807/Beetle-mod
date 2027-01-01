@@ -1,0 +1,10 @@
+{
+ "variants": {
+  "wet=false": {
+   "model": "beetlebreeding:block/floral_foam_dry"
+  },
+  "wet=true": {
+   "model": "beetlebreeding:block/floral_foam_wet"
+  }
+ }
+}

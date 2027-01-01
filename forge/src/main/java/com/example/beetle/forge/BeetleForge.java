@@ -3,6 +3,7 @@ package com.example.beetle.forge;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.entity.BeetleEntity;
 import com.example.beetle.entity.LarvaEntity;
+import com.example.beetle.world.BeetleSpawner;
 import com.example.beetle.world.TreeAging;
 import com.example.beetle.item.BeetleSpawnEggs;
 import net.minecraft.core.BlockPos;
@@ -111,7 +112,9 @@ public class BeetleForge implements BeetleContent.Registrar {
 
     /** Cây già chết tự nhiên. */
     private void levelTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) TreeAging.tick(level);
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+        TreeAging.tick(level);
+        BeetleSpawner.tick(level);
     }
 
     @Override

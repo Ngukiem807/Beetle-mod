@@ -4,6 +4,7 @@ import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BreedingChamberBlockEntity;
 import com.example.beetle.entity.BeetleEntity;
 import com.example.beetle.entity.LarvaEntity;
+import com.example.beetle.world.BeetleSpawner;
 import com.example.beetle.world.TreeAging;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import com.example.beetle.item.BeetleSpawnEggs;
@@ -21,9 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -60,20 +59,8 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
                 GenerationStep.Decoration.VEGETAL_DECORATION,
                 ResourceKey.create(Registries.PLACED_FEATURE, id("white_rotten_wood")));
 
-        // Trùng trọng số với forge/biome_modifier/spawn_*.json
         ServerTickEvents.END_WORLD_TICK.register(TreeAging::tick); // cây già chết tự nhiên
-        spawn("beetle_rich", 20);
-        spawn("beetle_common", 12);
-        spawn("beetle_sparse", 6);
-        spawn("beetle_arid", 6);
-    }
-
-    private static void spawn(String tag, int weight) {
-        TagKey<Biome> biomes = TagKey.create(Registries.BIOME, id(tag));
-        BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
-                BeetleContent.BEETLE_ENTITY.get(), weight, 1, 2);
-        BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
-                BeetleContent.LARVA_ENTITY.get(), Math.max(1, weight / 2), 1, 2);
+        ServerTickEvents.END_WORLD_TICK.register(BeetleSpawner::tick);
     }
 
     @Override

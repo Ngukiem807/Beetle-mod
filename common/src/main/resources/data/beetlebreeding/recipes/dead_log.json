@@ -1,0 +1,35 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  [
+   {
+    "item": "minecraft:oak_log"
+   },
+   {
+    "item": "minecraft:birch_log"
+   },
+   {
+    "item": "minecraft:jungle_log"
+   },
+   {
+    "item": "minecraft:acacia_log"
+   },
+   {
+    "item": "minecraft:dark_oak_log"
+   },
+   {
+    "item": "minecraft:mangrove_log"
+   },
+   {
+    "item": "minecraft:cherry_log"
+   }
+  ],
+  {
+   "item": "beetlebreeding:yeast"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:dead_log",
+  "count": 1
+ }
+}

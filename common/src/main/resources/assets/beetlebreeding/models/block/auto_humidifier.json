@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "side": "beetlebreeding:block/humidifier_side",
+  "top": "beetlebreeding:block/humidifier_top",
+  "bottom": "beetlebreeding:block/humidifier_top"
+ }
+}
