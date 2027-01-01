@@ -3,6 +3,9 @@ package com.example.beetle.fabric;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BreedingChamberBlockEntity;
 import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.entity.LarvaEntity;
+import com.example.beetle.world.TreeAging;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import com.example.beetle.item.BeetleSpawnEggs;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
@@ -58,6 +61,7 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
                 ResourceKey.create(Registries.PLACED_FEATURE, id("white_rotten_wood")));
 
         // Trùng trọng số với forge/biome_modifier/spawn_*.json
+        ServerTickEvents.END_WORLD_TICK.register(TreeAging::tick); // cây già chết tự nhiên
         spawn("beetle_rich", 20);
         spawn("beetle_common", 12);
         spawn("beetle_sparse", 6);
@@ -68,6 +72,8 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
         TagKey<Biome> biomes = TagKey.create(Registries.BIOME, id(tag));
         BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
                 BeetleContent.BEETLE_ENTITY.get(), weight, 1, 2);
+        BiomeModifications.addSpawn(BiomeSelectors.tag(biomes), MobCategory.AMBIENT,
+                BeetleContent.LARVA_ENTITY.get(), Math.max(1, weight / 2), 1, 2);
     }
 
     @Override
@@ -110,6 +116,15 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
         FabricDefaultAttributeRegistry.register(type, BeetleEntity.createAttributes());
         SpawnPlacements.register(type, SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BeetleEntity::checkSpawn);
+        return () -> type;
+    }
+
+    @Override
+    public Supplier<EntityType<LarvaEntity>> larvaEntity(String name, Supplier<EntityType<LarvaEntity>> factory) {
+        EntityType<LarvaEntity> type = Registry.register(BuiltInRegistries.ENTITY_TYPE, id(name), factory.get());
+        FabricDefaultAttributeRegistry.register(type, LarvaEntity.createAttributes());
+        SpawnPlacements.register(type, SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, LarvaEntity::checkSpawn);
         return () -> type;
     }
 

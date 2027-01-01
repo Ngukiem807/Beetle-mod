@@ -2,6 +2,7 @@ package com.example.beetle.item;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleBlock;
+import com.example.beetle.block.CorpseBlockEntity;
 import com.example.beetle.core.BioTime;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
@@ -14,6 +15,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.level.ClipContext;
@@ -57,10 +63,47 @@ public class BeetleItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
-    /** Shift + chuột phải lên khối: thả bọ đã vũ hoá ra ngoài. */
+    /** Đặt xác xuống thành khối nhỏ. */
+    private static InteractionResult placeCorpse(UseOnContext context, BeetleData data) {
+        Level level = context.getLevel();
+        BlockPos at = context.getClickedPos().relative(context.getClickedFace());
+        if (!level.getBlockState(at).isAir() && !level.getFluidState(at).is(FluidTags.WATER)) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide) {
+            boolean water = level.getFluidState(at).is(FluidTags.WATER);
+            level.setBlock(at, BeetleContent.CORPSE.get().defaultBlockState()
+                    .setValue(BeetleBlock.WATERLOGGED, water), 3);
+            if (level.getBlockEntity(at) instanceof CorpseBlockEntity corpse) corpse.setSpecimen(data);
+            Player player = context.getPlayer();
+            if (player == null || !player.getAbilities().instabuild) context.getItemInHand().shrink(1);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Trong túi đồ: cầm cồn trên con trỏ, chuột phải lên xác để ngâm. */
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action,
+                                            Player player, SlotAccess access) {
+        BeetleData data = read(stack);
+        if (action != ClickAction.SECONDARY || !other.is(BeetleContent.ETHANOL.get()) || data == null
+                || data.isAlive() || data.preserved) return false;
+        data.preserved = true;
+        stack.addTagElement(BeetleContent.NBT_KEY, data.save());
+        if (!player.getAbilities().instabuild) {
+            other.shrink(1);
+            ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
+            if (!player.getInventory().add(bottle)) player.drop(bottle, false);
+        }
+        return true;
+    }
+
+    /** Shift + chuột phải lên khối: thả bọ đã vũ hoá ra ngoài. Xác thì đặt được luôn. */
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
+        BeetleData corpse = read(context.getItemInHand());
+        if (corpse != null && !corpse.isAlive() && corpse.stage != Stage.EGG) return placeCorpse(context, corpse);
         if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;
         Level level = context.getLevel();
         BlockPos clicked = context.getClickedPos();
@@ -106,6 +149,8 @@ public class BeetleItem extends Item {
         line(tooltip, b.generationLabel() + " | " + b.bloodline.label);
         line(tooltip, b.stageLabel());
         if (b.deformed) line(tooltip, "Dị tật: " + b.deformity.label);
+        if (b.preserved) line(tooltip, "Đã ngâm cồn");
+        if (b.wins > 0) line(tooltip, "Thắng sumo: " + b.wins);
         if (b.shockDays > 0) line(tooltip, "Đang sốc vi sinh");
         if (b.stage.isFeedingLarva() || b.stage == Stage.PREPUPA) {
             line(tooltip, String.format(Locale.ROOT, "Nặng %.1f g | hũ L3 tối thiểu %d ml",

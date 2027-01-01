@@ -3,6 +3,7 @@ package com.example.beetle.block;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
+import com.example.beetle.core.Humidity;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
 import net.minecraft.core.BlockPos;
@@ -23,16 +24,17 @@ import java.util.Locale;
 import java.util.Random;
 
 /** Phần chung của mọi hộp chứa bọ. */
-public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
+public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity implements Humidifiable {
     private static final int INTERVAL = 100;
     private static final double MAX_CATCH_UP_DAYS = 30;
 
     protected final List<BeetleData> beetles = new ArrayList<>();
     protected final Random rng = new Random();
-    protected double airTemp = 22;
+    protected double airTemp = 22, airRh = 65;
+    private double smell; // số ngày có xác chưa ngâm nằm trong hộp
     private double humidity = 65;
     private boolean locked; // có rêu hoặc gỗ ngâm giữ ẩm
-    private long lastGameTime = -1;
+    protected long lastGameTime = -1;
     private List<ItemStack> displayCache;
 
     protected BeetleContainerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -90,8 +92,48 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         double days = Math.min(MAX_CATCH_UP_DAYS, (now - lastGameTime) / (double) TICKS_PER_BIO_DAY);
         lastGameTime = now;
         airTemp = Climate.airTemp(level, worldPosition);
+        airRh = Climate.airHumidity(level, worldPosition);
+        if (waterlogged()) setHumidity(100);
         advanceDays(days);
         sync(look());
+        checkSmell(days);
+    }
+
+    private boolean waterlogged() {
+        BlockState state = getBlockState();
+        return state.hasProperty(BeetleBlock.WATERLOGGED) && state.getValue(BeetleBlock.WATERLOGGED);
+    }
+
+    /** Xác để lâu trong hộp bốc mùi. */
+    private void checkSmell(double days) {
+        boolean rotting = beetles.stream().anyMatch(b -> !b.isAlive() && !b.preserved && b.stage != Stage.EGG);
+        smell = rotting ? smell + days : 0;
+        if (smell > 52) CorpseBlockEntity.stink(level, worldPosition, 2);
+    }
+
+    @Override
+    public void skip(double days, boolean care) {
+        airTemp = Climate.airTemp(level, worldPosition);
+        airRh = Climate.airHumidity(level, worldPosition);
+        for (double left = days; left > 1e-9; left -= 1) {
+            if (care) care();
+            tickStep(Math.min(1, left));
+        }
+        displayCache = null;
+        sync(look());
+    }
+
+    protected void care() {
+        if (humidity() < 58) setHumidity(66);
+    }
+
+    @Override
+    public double humidify(double target) {
+        double before = humidity();
+        if (before >= target - 1) return 0;
+        setHumidity(Math.min(target, before + 4));
+        setChanged();
+        return humidity() - before;
     }
 
     public void advanceDays(double days) {
@@ -104,7 +146,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
     }
 
     protected void tickStep(double days) {
-        double decay = airTemp > 26 ? 0.9 : 0.45;
+        double decay = Humidity.loss(airTemp, airRh, 1.2); // hộp rộng thoáng hơn hũ
         setHumidity(humidity - decay * (locked ? 0.1 : 1) * days);
         simulate(days);
     }
@@ -118,15 +160,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        if (stack.is(BeetleContent.DEBUG_CLOCK.get())) {
-            if (!player.getAbilities().instabuild) {
-                say(player, "Đồng hồ thử nghiệm chỉ dùng trong Creative.");
-                return true;
-            }
-            airTemp = Climate.airTemp(level, worldPosition);
-            advanceDays(10);
-            say(player, "Đã tua 10 ngày sinh học.");
-        } else if (water(stack, player)) {
+        if (water(stack, player)) {
             say(player, String.format(Locale.ROOT, "Độ ẩm: %.0f%% (%s)", humidity(), moistureName()));
         } else if (stack.is(BeetleContent.PEAT_MOSS.get()) || stack.is(BeetleContent.SOAKED_WOOD.get())) {
             lockHumidity();
@@ -204,6 +238,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         BeetleData b = BeetleData.load(data);
         String reason = reject(b);
         if (reason != null) { say(player, reason); return; }
+        b.reared = true;
         accept(b, player);
         consume(stack, player);
     }
@@ -257,7 +292,7 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity {
         say(player, header());
         int shown = 0, eggs = 0;
         for (BeetleData b : beetles) {
-            if (b.stage == Stage.EGG && b.isAlive()) { eggs++; continue; }
+            if (b.stage == Stage.EGG) { if (b.isAlive()) eggs++; continue; } // trứng hỏng không báo
             if (shown++ >= 6) continue;
             if (!b.isAlive()) { say(player, "✖ " + b.species.latin + ": " + b.deathCause); continue; }
             int bars = (int) (progress(b) * 10);

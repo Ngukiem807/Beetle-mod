@@ -2,6 +2,7 @@ package com.example.beetle.entity;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.Climate;
+import com.example.beetle.block.CorpseBlockEntity;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BioTime;
 import com.example.beetle.core.BiologySimulator;
@@ -25,7 +26,9 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -83,7 +86,10 @@ public class BeetleEntity extends PathfinderMob {
 
     public BeetleEntity(EntityType<? extends BeetleEntity> type, Level level) {
         super(type, level);
+        xpReward = 3;
     }
+
+    @Override public boolean isAlwaysExperienceDropper() { return true; }
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
@@ -109,7 +115,10 @@ public class BeetleEntity extends PathfinderMob {
 
     public void setReleased(boolean value) {
         released = value;
-        if (value) setPersistenceRequired();
+        if (value) {
+            setPersistenceRequired();
+            if (data != null) data.reared = true;
+        }
     }
 
     /** Cá thể F0 hợp khí hậu tại vị trí này. */
@@ -209,6 +218,16 @@ public class BeetleEntity extends PathfinderMob {
         BiologySimulator.ageFree(data, AGE_INTERVAL / BioTime.TICKS_PER_BIO_DAY);
         if (!data.isAlive()) {
             entityData.set(DATA, data.save());
+            // bọ nuôi chết già: để lại xác thành khối nhỏ, sẽ phân huỷ nếu không ngâm cồn
+            if (data.reared && level().getBlockState(blockPosition()).isAir()) {
+                level().setBlock(blockPosition(), BeetleContent.CORPSE.get().defaultBlockState(), 3);
+                if (level().getBlockEntity(blockPosition()) instanceof CorpseBlockEntity corpse) {
+                    corpse.setSpecimen(data);
+                }
+                ExperienceOrb.award((ServerLevel) level(), position(), 3);
+                discard();
+                return;
+            }
             hurt(damageSources().generic(), Float.MAX_VALUE);
         } else if (before != data.stage) {
             entityData.set(DATA, data.save());
@@ -711,9 +730,11 @@ public class BeetleEntity extends PathfinderMob {
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
+        spawnAtLocation(new ItemStack(BeetleContent.CHITIN.get(), 1 + random.nextInt(2)));
         if (data == null) return;
         data.kill("Bị giết");
-        spawnAtLocation(BeetleContent.beetleStack(data));
+        // bọ nuôi luôn để lại xác làm tiêu bản, bọ hoang chỉ thỉnh thoảng còn nguyên
+        if (released || data.reared || random.nextFloat() < 0.3f) spawnAtLocation(BeetleContent.beetleStack(data));
     }
 
     @Override

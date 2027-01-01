@@ -2,10 +2,15 @@ package com.example.beetle.forge;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.entity.LarvaEntity;
+import com.example.beetle.world.TreeAging;
 import com.example.beetle.item.BeetleSpawnEggs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -63,6 +68,7 @@ public class BeetleForge implements BeetleContent.Registrar {
         tabs.register(bus);
         bus.addListener(this::attributes);
         bus.addListener(this::spawnPlacements);
+        MinecraftForge.EVENT_BUS.addListener(this::levelTick);
     }
 
     @Override
@@ -99,6 +105,16 @@ public class BeetleForge implements BeetleContent.Registrar {
     }
 
     @Override
+    public Supplier<EntityType<LarvaEntity>> larvaEntity(String name, Supplier<EntityType<LarvaEntity>> factory) {
+        return entities.register(name, factory);
+    }
+
+    /** Cây già chết tự nhiên. */
+    private void levelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) TreeAging.tick(level);
+    }
+
+    @Override
     public Supplier<Item> spawnEgg(String name, Supplier<EntityType<BeetleEntity>> type, int background, int spots) {
         return items.register(name, () -> new ForgeSpawnEggItem(type, background, spots, new Item.Properties()) {
             @Override
@@ -120,11 +136,15 @@ public class BeetleForge implements BeetleContent.Registrar {
 
     private void attributes(EntityAttributeCreationEvent event) {
         event.put(BeetleContent.BEETLE_ENTITY.get(), BeetleEntity.createAttributes().build());
+        event.put(BeetleContent.LARVA_ENTITY.get(), LarvaEntity.createAttributes().build());
     }
 
     private void spawnPlacements(SpawnPlacementRegisterEvent event) {
         event.register(BeetleContent.BEETLE_ENTITY.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BeetleEntity::checkSpawn,
+                SpawnPlacementRegisterEvent.Operation.REPLACE);
+        event.register(BeetleContent.LARVA_ENTITY.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, LarvaEntity::checkSpawn,
                 SpawnPlacementRegisterEvent.Operation.REPLACE);
     }
 }

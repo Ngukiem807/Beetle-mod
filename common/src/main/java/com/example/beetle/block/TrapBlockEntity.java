@@ -101,10 +101,7 @@ public class TrapBlockEntity extends BeetleBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        if (stack.is(BeetleContent.DEBUG_CLOCK.get()) && player.getAbilities().instabuild) {
-            if (catches.size() < CAPACITY) attract(true);
-            say(player, "Đã thử một lượt dẫn dụ.");
-        } else if (stack.is(BeetleContent.BEETLE_LURE.get())) {
+        if (stack.is(BeetleContent.BEETLE_LURE.get())) {
             int full = (lightTrap ? 1 : 2) * BioTime.TICKS_PER_MC_DAY;
             if (lure > full / 2) {
                 say(player, "Mồi trong bẫy còn tốt.");
@@ -127,6 +124,13 @@ public class TrapBlockEntity extends BeetleBlockEntity {
         }
         sync(look());
         return true;
+    }
+
+    /** Tua 10 ngày: coi như mỗi đêm bẫy bắt được thêm (không cần mồi khi thử nghiệm). */
+    @Override
+    public void skip(double bioDays, boolean care) {
+        for (int i = 0; i < 6 && catches.size() < CAPACITY; i++) attract(true);
+        sync(look());
     }
 
     @Override

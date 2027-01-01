@@ -38,7 +38,7 @@ public final class Genome {
     }
 
     private static final int SIZE = 0, SIZE_LOCI = 6, HORN = 12, BUILD = 14, EYE = 16, COLOR = 18, SHAPE = 20,
-            LENGTH = 22;
+            LETHAL = 22, LENGTH = 24;
     private final int[] a = new int[LENGTH];
 
     private Genome() {}
@@ -66,8 +66,16 @@ public final class Genome {
             g.a[COLOR + i] = pick(r, 0.01, 0.01, 0.008, 0.015);
             g.a[SHAPE + i] = pick(r, 0.02, 0.015, 0.004);
         }
+        // gene chết lặn: hiếm, cá thể trưởng thành hoang dã chỉ có thể mang một alen
+        for (int i = LETHAL; i < LENGTH; i++) g.a[i] = r.nextDouble() < 0.03 ? 1 : 0;
+        if (g.lethalHomozygous()) g.a[LETHAL + 1] = 0;
         return g;
     }
+
+    /** Hai alen chết: ấu trùng sẽ chết non. */
+    public boolean lethalHomozygous() { return a[LETHAL] == 1 && a[LETHAL + 1] == 1; }
+    /** Mang ít nhất một alen chết (chỉ kính hiển vi mới thấy). */
+    public boolean lethalCarrier() { return a[LETHAL] == 1 || a[LETHAL + 1] == 1; }
 
     private static int pick(Random r, double... rare) {
         double x = r.nextDouble();
@@ -90,6 +98,8 @@ public final class Genome {
                 if (r.nextDouble() < 0.02) g.a[i] = clamp(g.a[i] + (r.nextBoolean() ? 1 : -1), 0, 2);
             } else if (i < BUILD) {
                 if (r.nextDouble() < 0.02) g.a[i] = clamp(g.a[i] + (r.nextBoolean() ? 1 : -1), 0, 4);
+            } else if (i >= LETHAL) {
+                if (r.nextDouble() < 0.002) g.a[i] = 1;
             } else if (i >= EYE && r.nextDouble() < 0.004) { // đột biến mới phát sinh
                 int alleles = i < COLOR ? Eye.values().length : i < SHAPE ? Color.values().length : Horn.values().length;
                 g.a[i] = 1 + r.nextInt(alleles - 1);
@@ -147,6 +157,7 @@ public final class Genome {
     }
 
     public static Genome decode(String s) {
+        if (s.length() == LETHAL) s += "00"; // bản trước chưa có gene chết
         if (s.length() != LENGTH) return average();
         Genome g = new Genome();
         for (int i = 0; i < LENGTH; i++) g.a[i] = s.charAt(i) - '0';

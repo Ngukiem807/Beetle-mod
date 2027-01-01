@@ -20,6 +20,9 @@ public abstract class BeetleBlockEntity extends BlockEntity {
     /** 7 ngày Minecraft = 1 năm thật, xem {@link BioTime}. */
     public static final double TICKS_PER_BIO_DAY = BioTime.TICKS_PER_BIO_DAY;
 
+    /** 10 ngày Minecraft tính ra ngày sinh học. */
+    public static final double SKIP_DAYS = 10 * BioTime.BIO_DAYS_PER_MC_DAY;
+
     private boolean pickedUp;
 
     protected BeetleBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -45,6 +48,8 @@ public abstract class BeetleBlockEntity extends BlockEntity {
     public void onRoughBreak() {}
     /** Cập nhật hình dạng block theo dữ liệu vừa nạp. */
     public void refresh() {}
+    /** Đồng hồ thử nghiệm. @param care tự giữ ẩm và thay mùn trong lúc tua */
+    public void skip(double bioDays, boolean care) {}
 
     public ItemStack toItem() {
         ItemStack stack = new ItemStack(getBlockState().getBlock());

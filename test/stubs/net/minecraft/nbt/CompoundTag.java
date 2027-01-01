@@ -12,4 +12,6 @@ public class CompoundTag {
     public void put(String k,CompoundTag v){m.put(k,v);} public CompoundTag getCompound(String k){return (CompoundTag)m.getOrDefault(k,new CompoundTag());}
     public boolean contains(String k){return m.containsKey(k);}
     public void remove(String k){m.remove(k);}
+    public void putLong(String k,long v){m.put(k,v);}
+    public long getLong(String k){Object o=m.get(k);return o==null?0:(Long)o;}
 }

@@ -6,6 +6,11 @@ import com.example.beetle.client.BeetleBoxRenderer;
 import com.example.beetle.client.BeetleEntityRenderer;
 import com.example.beetle.client.IncubatorRenderer;
 import com.example.beetle.client.IncubatorScreen;
+import com.example.beetle.client.ArenaRenderer;
+import com.example.beetle.client.CorpseRenderer;
+import com.example.beetle.client.LarvaEntityRenderer;
+import com.example.beetle.client.RackRenderer;
+import com.example.beetle.client.SpecimenRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
@@ -24,6 +29,11 @@ public class BeetleFabricClient implements ClientModInitializer {
         BlockEntityRenderers.register(BeetleContent.EGG_BOX_BE.get(), renderer);
         BlockEntityRenderers.register(BeetleContent.CHAMBER_BE.get(), IncubatorRenderer::new);
         EntityRendererRegistry.register(BeetleContent.BEETLE_ENTITY.get(), BeetleEntityRenderer::new);
+        EntityRendererRegistry.register(BeetleContent.LARVA_ENTITY.get(), LarvaEntityRenderer::new);
+        BlockEntityRenderers.register(BeetleContent.RACK_BE.get(), RackRenderer::new);
+        BlockEntityRenderers.register(BeetleContent.FRAME_BE.get(), SpecimenRenderer::new);
+        BlockEntityRenderers.register(BeetleContent.ARENA_BE.get(), ArenaRenderer::new);
+        BlockEntityRenderers.register(BeetleContent.CORPSE_BE.get(), CorpseRenderer::new);
         MenuScreens.register(BeetleContent.MINI_MENU.get(), IncubatorScreen::new);
         MenuScreens.register(BeetleContent.STANDARD_MENU.get(), IncubatorScreen::new);
         MenuScreens.register(BeetleContent.LARGE_MENU.get(), IncubatorScreen::new);
@@ -33,6 +43,6 @@ public class BeetleFabricClient implements ClientModInitializer {
                 BeetleContent.CELL.get(), BeetleContent.MATING_BOX.get(), BeetleContent.EGG_BOX.get(),
                 BeetleContent.LARGE_EGG_BOX.get(), BeetleContent.MINI_CHAMBER.get(),
                 BeetleContent.BREEDING_CHAMBER.get(), BeetleContent.LARGE_CHAMBER.get(),
-                BeetleContent.FRUIT_TRAP.get(), BeetleContent.LIGHT_TRAP.get());
+                BeetleContent.FRUIT_TRAP.get(), BeetleContent.LIGHT_TRAP.get(), BeetleContent.SPECIMEN_FRAME.get());
     }
 }

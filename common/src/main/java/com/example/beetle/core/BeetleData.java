@@ -40,6 +40,11 @@ public final class BeetleData {
     public double stress;                    // tích luỹ ở L3..nhộng, quyết định dị tật khi vũ hoá
     public double shockDays;                 // số ngày còn sốc vi sinh
     public boolean gutSeeded;                // ấu trùng đã từng ở một hũ, ruột đã quen một loại mùn
+    public boolean fertile = true;           // trứng có được thụ tinh không (ẩn)
+    public boolean weak;                     // lỗi phát triển bẩm sinh, chết non (ẩn)
+    public boolean reared;                   // được người nuôi: chết luôn để lại xác
+    public boolean preserved;                // đã ngâm cồn, không phân huỷ
+    public int wins;                         // số trận sumo thắng
     public boolean cellBroken;               // kén tự nhiên bị sập
     public boolean artificialCell;
     public boolean mandibleTied;
@@ -183,6 +188,12 @@ public final class BeetleData {
         egg.crossBred = !related && (mother.bloodline != father.bloodline
                 || mother.crossBred || father.crossBred);
         egg.genome = Genome.cross(mother.genome, father.genome, r);
+        egg.reared = true;
+        // một phần trứng không thụ tinh (mẹ già, cận huyết), một phần lỗi phát triển
+        int steps = egg.inbreedingPenaltySteps();
+        double fertility = 0.9 - 0.06 * steps - (mother.adultDays > mother.species.adultDays * 0.6 ? 0.2 : 0);
+        egg.fertile = r.nextDouble() < fertility;
+        egg.weak = r.nextDouble() < 0.05 + 0.03 * steps;
         egg.bloodline = Bloodline.of(egg.genome);
         // Cận huyết từ F3: tăng tỷ lệ chết non
         if (r.nextDouble() < 0.10 * egg.inbreedingPenaltySteps()) egg.kill("Chết non do cận huyết");
@@ -222,6 +233,11 @@ public final class BeetleData {
         t.putDouble("Stress", stress);
         t.putDouble("ShockDays", shockDays);
         t.putBoolean("GutSeeded", gutSeeded);
+        t.putBoolean("Fertile", fertile);
+        t.putBoolean("Weak", weak);
+        t.putBoolean("Reared", reared);
+        t.putBoolean("Preserved", preserved);
+        t.putInt("Wins", wins);
         t.putBoolean("CellBroken", cellBroken);
         t.putBoolean("ArtificialCell", artificialCell);
         t.putBoolean("MandibleTied", mandibleTied);
@@ -274,6 +290,11 @@ public final class BeetleData {
         d.stress = t.getDouble("Stress");
         d.shockDays = t.getDouble("ShockDays");
         d.gutSeeded = t.getBoolean("GutSeeded");
+        d.fertile = !t.contains("Fertile") || t.getBoolean("Fertile");
+        d.weak = t.getBoolean("Weak");
+        d.reared = t.getBoolean("Reared");
+        d.preserved = t.getBoolean("Preserved");
+        d.wins = t.getInt("Wins");
         d.cellBroken = t.getBoolean("CellBroken");
         d.artificialCell = t.getBoolean("ArtificialCell");
         d.mandibleTied = t.getBoolean("MandibleTied");

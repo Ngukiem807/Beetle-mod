@@ -3,7 +3,17 @@ package com.example.beetle.item;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
 import com.example.beetle.block.RearingBoxBlockEntity;
+import com.example.beetle.block.Climate;
 import com.example.beetle.block.VesselHolder;
+import com.example.beetle.client.ClientScreens;
+import com.example.beetle.core.BioTime;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.Vessel;
 import net.minecraft.ChatFormatting;
@@ -49,9 +59,107 @@ public class VesselItem extends BlockItem {
     }
 
     public static Vessel.Substrate substrateOf(ItemStack soil) {
-        return soil.is(BeetleContent.FLAKE_SOIL.get()) ? Vessel.Substrate.FLAKE
+        return soil.is(BeetleContent.CONIFER_SOIL.get()) ? Vessel.Substrate.CONIFER
+                : soil.is(BeetleContent.FLAKE_SOIL.get()) ? Vessel.Substrate.FLAKE
                 : soil.is(BeetleContent.SUPER_FLAKE_SOIL.get()) ? Vessel.Substrate.SUPER_FLAKE
                 : soil.is(BeetleContent.FRESH_FLAKE_SOIL.get()) ? Vessel.Substrate.FRESH : null;
+    }
+
+    // ---------- Nuôi ở dạng item ----------
+
+    /** Cập nhật sinh học từ lần trước tới giờ. @return true nếu item đổi dữ liệu */
+    public static boolean advance(ItemStack stack, long now, double temp, double rh, double exposure, Random rng) {
+        if (!(stack.getItem() instanceof VesselItem)) return false;
+        Vessel v = read(stack);
+        if (v.beetles.isEmpty() && !v.hasSubstrate()) return false;
+        if (v.lastTime < 0) {
+            v.lastTime = now;
+            write(stack, v);
+            return true;
+        }
+        double days = Math.min(104, (now - v.lastTime) / BioTime.TICKS_PER_BIO_DAY); // bù tối đa 2 ngày Minecraft
+        if (days < 0.2) return false;
+        v.exposure = exposure;
+        for (double left = days; left > 1e-9; left -= 1) v.tick(temp, rh, Math.min(1, left), rng);
+        v.lastTime = now;
+        write(stack, v);
+        return true;
+    }
+
+    /** Đồng hồ thử nghiệm cho hũ trên kệ, trong tủ. */
+    public static void skip(ItemStack stack, long now, double days, double temp, double rh, boolean care, Random rng) {
+        if (!(stack.getItem() instanceof VesselItem)) return;
+        Vessel v = read(stack);
+        for (double left = days; left > 1e-9; left -= 1) {
+            if (care) {
+                if (v.humidity < 58 && v.kind != Vessel.Kind.CELL) v.humidity = 66;
+                if (v.kind == Vessel.Kind.CELL && v.carve >= Vessel.CARVED && v.humidity < 58) v.humidity = 75;
+                if (v.hasSubstrate() && !v.kinshi() && v.food < 0.2) v.refillSeeded(v.substrate);
+            }
+            v.tick(temp, rh, Math.min(1, left), rng);
+        }
+        v.lastTime = now;
+        write(stack, v);
+    }
+
+    /** Máy trộn: thay mùn khi thức ăn dưới 30%. */
+    public static boolean restock(ItemStack jar, ItemStack soil, Vessel.Substrate substrate) {
+        if (!(jar.getItem() instanceof VesselItem) || substrate == null) return false;
+        Vessel v = read(jar);
+        int need = RearingBoxBlockEntity.soilsFor(v.volumeMl);
+        if (v.kind != Vessel.Kind.JAR || !v.hasSubstrate() || v.kinshi() || v.food >= 0.3 || soil.getCount() < need) {
+            return false;
+        }
+        v.refillSeeded(substrate);
+        soil.shrink(need);
+        write(jar, v);
+        return true;
+    }
+
+    public static double humidify(ItemStack jar, double target) {
+        if (!(jar.getItem() instanceof VesselItem)) return 0;
+        Vessel v = read(jar);
+        if (!v.hasSubstrate() && v.kind != Vessel.Kind.CELL || v.humidity >= target - 1) return 0;
+        double before = v.humidity;
+        v.humidity = Math.min(target, before + 4);
+        write(jar, v);
+        return v.humidity - before;
+    }
+
+    /** Hũ cất trong túi (nắp kín, ít bay hơi) vẫn nuôi tiếp. */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (level.isClientSide || level.getGameTime() % 100 != 0) return;
+        BlockPos pos = entity.blockPosition();
+        advance(stack, level.getGameTime(), Climate.airTemp(level, pos), Climate.airHumidity(level, pos), 0.35,
+                new Random());
+    }
+
+    /** Trong túi đồ: cầm vật trên con trỏ rồi chuột phải lên hũ (ấu trùng, mùn, nước, xẻng...). */
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action,
+                                            Player player, SlotAccess access) {
+        if (action != ClickAction.SECONDARY || other.isEmpty() || stack.getCount() != 1
+                || !slot.allowModification(player)) return false;
+        return applyInInventory(stack, other, player);
+    }
+
+    /** Hoặc cầm hũ trên con trỏ, chuột phải lên ô có trứng/ấu trùng. */
+    @Override
+    public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction action, Player player) {
+        if (action != ClickAction.SECONDARY || stack.getCount() != 1 || !slot.hasItem()) return false;
+        ItemStack target = slot.getItem();
+        return target.is(BeetleContent.BEETLE.get()) && applyInInventory(stack, target, player);
+    }
+
+    private static boolean applyInInventory(ItemStack jar, ItemStack used, Player player) {
+        Vessel v = read(jar);
+        String message = JarOps.apply(v, used, player, 22, new Random());
+        if (message == null) return false;
+        v.lastTime = player.level().getGameTime();
+        write(jar, v);
+        player.displayClientMessage(Component.literal(message), true);
+        return true;
     }
 
     /** Cầm hũ rỗng ở tay chính, mùn ở tay phụ, chuột phải vào không khí để đổ sẵn mùn. */
@@ -62,7 +170,11 @@ public class VesselItem extends BlockItem {
         Vessel.Substrate substrate = substrateOf(soil);
         if (hand != InteractionHand.MAIN_HAND || substrate == null || kind() != Vessel.Kind.JAR
                 || read(stack).hasSubstrate()) {
-            return super.use(level, player, hand);
+            if (getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS) {
+                return super.use(level, player, hand);
+            }
+            if (level.isClientSide) ClientScreens.openVessel(hand); // xem chỉ số hũ đang cầm
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
         int need = RearingBoxBlockEntity.soilsFor(volumeMl());
         if (!player.getAbilities().instabuild && soil.getCount() < need) {

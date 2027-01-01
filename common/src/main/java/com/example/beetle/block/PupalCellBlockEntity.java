@@ -24,7 +24,7 @@ public class PupalCellBlockEntity extends BeetleContainerBlockEntity {
     @Override protected void setHumidity(double value) { vessel.humidity = Math.max(0, Math.min(100, value)); }
     @Override protected boolean hasContent() { return vessel.carve >= 0 || !beetles.isEmpty(); }
     @Override protected void simulate(double days) {}
-    @Override protected void tickStep(double days) { vessel.tick(airTemp, Double.NaN, days, rng); }
+    @Override protected void tickStep(double days) { vessel.tick(airTemp, airRh, days, rng); }
     @Override protected String reject(BeetleData b) { return vessel.reject(b); }
     @Override protected void accept(BeetleData b, Player player) { vessel.insert(b, rng); }
 

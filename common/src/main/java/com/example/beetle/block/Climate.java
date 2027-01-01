@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
@@ -60,6 +61,34 @@ public final class Climate {
         if (biome.is(BiomeTags.IS_TAIGA)) return Habitat.Region.TAIGA;
         if (biome.is(BiomeTags.IS_SAVANNA)) return Habitat.Region.SAVANNA;
         return null;
+    }
+
+    /** Độ ẩm không khí (%): theo biome, mưa, nước và mút ướt gần đó. */
+    public static double airHumidity(Level level, BlockPos pos) {
+        Habitat.Region region = region(level, pos);
+        double rh;
+        if (region == null) {
+            rh = level.getBiome(pos).value().getBaseTemperature() >= 1.5f ? 25 : 75; // sa mạc khô, ven biển ẩm
+        } else {
+            rh = switch (region) {
+                case JUNGLE, BAMBOO_JUNGLE, SPARSE_JUNGLE, MANGROVE, SWAMP -> 85;
+                case FOREST, FLOWER_FOREST, BIRCH_FOREST, DARK_FOREST, CHERRY_GROVE -> 70;
+                case TAIGA, SNOWY -> 62;
+                case PLAINS, MOUNTAIN -> 55;
+                case SAVANNA -> 38;
+                case BADLANDS -> 22;
+            };
+        }
+        if (level.isRainingAt(pos.above())) rh += 20;
+        boolean water = false, foam = false;
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+            BlockState s = level.getBlockState(p);
+            water |= s.getFluidState().is(FluidTags.WATER);
+            foam |= s.getBlock() instanceof FloralFoamBlock && s.getValue(FloralFoamBlock.WET);
+        }
+        if (water) rh += 8;
+        if (foam) rh += 15;
+        return Math.min(95, rh);
     }
 
     public static double airTemp(Level level, BlockPos pos) {

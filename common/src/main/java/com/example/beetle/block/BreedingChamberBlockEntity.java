@@ -6,6 +6,7 @@ import com.example.beetle.item.FloralFoamItem;
 import com.example.beetle.item.VesselItem;
 import com.example.beetle.menu.IncubatorMenu;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -20,15 +21,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Tủ mát điều nhiệt (mini / tiêu chuẩn / công nghiệp). Giữ nhiệt đã chỉnh khi có đá hoặc điện,
  * và chạy sinh học cho từng hũ nằm trên kệ, ghi thẳng vào BlockEntityTag của item.
  */
-public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Container, MenuProvider {
+public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Container, MenuProvider, Humidifiable {
     public static final int MAX_ENERGY = 20000, MIN_TEMP = 16, MAX_TEMP = 28;
     private static final int MAX_COOLANT = 288000;
     private static final int STEP = 20, FE_PER_STEP = 200, ITEM_INTERVAL = 100;
@@ -40,6 +45,8 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
     private boolean running;
     private double outside = 22, bucketDays;
     private long lastItemTick = -1;
+    private boolean groupWet;
+    private int groupSize = 1;
 
     /** 0 nhiệt đặt, 1 ẩm, 2 phút đá, 3 FE, 4 đang chạy, 5 nhiệt ngoài. */
     private final ContainerData data = new ContainerData() {
@@ -51,11 +58,12 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
                 case 2 -> coolant / 1200;
                 case 3 -> energy;
                 case 4 -> running ? 1 : 0;
+                case 6 -> groupSize;
                 default -> (int) Math.round(outside);
             };
         }
         @Override public void set(int i, int value) {}
-        @Override public int getCount() { return 6; }
+        @Override public int getCount() { return 7; }
     };
 
     public BreedingChamberBlockEntity(BlockPos pos, BlockState state) {
@@ -75,9 +83,41 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
         return taken;
     }
 
+    /** Chỉnh nhiệt cho cả hệ tủ ghép. */
     public void adjustTemp(int delta) {
-        setTemp = Math.max(MIN_TEMP, Math.min(MAX_TEMP, setTemp + delta));
-        sync(running ? 1 : 0);
+        int next = Math.max(MIN_TEMP, Math.min(MAX_TEMP, setTemp + delta));
+        for (BreedingChamberBlockEntity c : group()) {
+            c.setTemp = next;
+            c.sync(c.running ? 1 : 0);
+        }
+    }
+
+    /** Các tủ cùng loại, cùng hướng đang ghép liền (trái, phải, trên, dưới), kể cả tủ này. */
+    public List<BreedingChamberBlockEntity> group() {
+        List<BreedingChamberBlockEntity> out = new ArrayList<>();
+        BlockState mine = getBlockState();
+        if (tier != IncubatorBlock.Tier.STANDARD || level == null) {
+            out.add(this);
+            return out;
+        }
+        Direction facing = mine.getValue(IncubatorBlock.FACING);
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        Set<BlockPos> seen = new HashSet<>();
+        queue.add(worldPosition);
+        seen.add(worldPosition);
+        while (!queue.isEmpty() && out.size() < 64) {
+            BlockPos p = queue.poll();
+            if (!(level.getBlockEntity(p) instanceof BreedingChamberBlockEntity c)
+                    || c.getBlockState().getBlock() != mine.getBlock()
+                    || c.getBlockState().getValue(IncubatorBlock.FACING) != facing) continue;
+            out.add(c);
+            for (Direction d : Direction.values()) {
+                if (d == facing || d == facing.getOpposite()) continue;
+                BlockPos next = p.relative(d);
+                if (seen.add(next)) queue.add(next);
+            }
+        }
+        return out;
     }
 
     private boolean isHumidifier(int slot) {
@@ -85,10 +125,12 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
         return s.is(Items.WATER_BUCKET) || s.is(BeetleContent.FLORAL_FOAM.get()) && FloralFoamItem.water(s) > 0;
     }
 
-    public double airHumidity() {
-        for (int i = tier.jarSlots; i < tier.size(); i++) if (isHumidifier(i)) return 75;
-        return 40;
+    private boolean ownHumidifier() {
+        for (int i = tier.jarSlots; i < tier.size(); i++) if (isHumidifier(i)) return true;
+        return false;
     }
+
+    public double airHumidity() { return ownHumidifier() || groupWet ? 80 : 40; }
 
     @Override
     public void serverTick() {
@@ -96,36 +138,54 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
         if (now % STEP != 0) return;
         outside = Climate.outsideTemp(level, worldPosition);
         double load = 1 + Math.abs(outside - setTemp) / 10; // lệch nhiệt càng nhiều càng tốn
+        int fe = (int) (FE_PER_STEP * load), ice = (int) (STEP * load);
         boolean on = false;
-        if (energy >= FE_PER_STEP * load) { energy -= (int) (FE_PER_STEP * load); on = true; }
-        else if (coolant >= STEP * load) { coolant -= (int) (STEP * load); on = true; }
+        List<BreedingChamberBlockEntity> all = group();
+        groupSize = all.size();
+        // dùng điện/đá của mình trước, hết thì lấy từ tủ khác trong hệ
+        for (BreedingChamberBlockEntity c : all) {
+            if (c.energy >= fe) { c.energy -= fe; on = true; break; }
+            if (c.coolant >= ice) { c.coolant -= ice; on = true; break; }
+        }
+        groupWet = false;
+        for (BreedingChamberBlockEntity c : all) groupWet |= c.ownHumidifier();
         if (on != running) { running = on; sync(on ? 1 : 0); }
         else setChanged();
 
         if (now % ITEM_INTERVAL != 0) return;
-        if (lastItemTick < 0) lastItemTick = now;
-        double days = Math.min(30, (now - lastItemTick) / TICKS_PER_BIO_DAY);
-        lastItemTick = now;
-        tickItems(days);
-    }
-
-    private void tickItems(double days) {
         double inside = running ? setTemp : outside;
         double humidity = airHumidity();
         boolean changed = false;
         for (int i = 0; i < tier.jarSlots; i++) {
-            ItemStack stack = items.get(i);
-            if (!(stack.getItem() instanceof VesselItem)) continue;
-            Vessel vessel = VesselItem.read(stack);
-            if (vessel.beetles.isEmpty() && !vessel.hasSubstrate()) continue;
-            for (double left = days; left > 1e-9; left -= 1) {
-                vessel.tick(inside, humidity, Math.min(1, left), rng);
-            }
-            VesselItem.write(stack, vessel);
-            changed = true;
+            changed |= VesselItem.advance(items.get(i), now, inside, humidity, 1.0, rng);
         }
-        drainHumidifier(days);
+        if (lastItemTick >= 0) drainHumidifier(Math.min(30, (now - lastItemTick) / TICKS_PER_BIO_DAY));
+        lastItemTick = now;
         if (changed) sync(running ? 1 : 0);
+    }
+
+    @Override
+    public void skip(double bioDays, boolean care) {
+        double inside = running ? setTemp : Climate.outsideTemp(level, worldPosition);
+        double humidity = care ? 80 : airHumidity();
+        for (int i = 0; i < tier.jarSlots; i++) {
+            VesselItem.skip(items.get(i), level.getGameTime(), bioDays, inside, humidity, care, rng);
+        }
+        sync(running ? 1 : 0);
+    }
+
+    public void restock(ItemStack soil, Vessel.Substrate substrate) {
+        boolean changed = false;
+        for (int i = 0; i < tier.jarSlots; i++) changed |= VesselItem.restock(items.get(i), soil, substrate);
+        if (changed) sync(running ? 1 : 0);
+    }
+
+    @Override
+    public double humidify(double target) {
+        double used = 0;
+        for (int i = 0; i < tier.jarSlots; i++) used += VesselItem.humidify(items.get(i), target);
+        if (used > 0) sync(running ? 1 : 0);
+        return used;
     }
 
     private void drainHumidifier(double days) {
@@ -144,11 +204,6 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        if (stack.is(BeetleContent.DEBUG_CLOCK.get()) && player.getAbilities().instabuild) {
-            tickItems(10);
-            say(player, "Đã tua 10 ngày sinh học cho các hũ trong tủ.");
-            return true;
-        }
         int ticks = stack.is(Items.ICE) || stack.is(Items.SNOW_BLOCK) ? 6000
                 : stack.is(Items.PACKED_ICE) ? 24000
                 : stack.is(Items.BLUE_ICE) ? 72000 : 0;

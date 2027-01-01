@@ -4,6 +4,7 @@ import com.example.beetle.client.ClientScreens;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.data.RecordStore;
 import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.entity.LarvaEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -42,6 +43,14 @@ public class MeasureToolItem extends Item {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
                                                   InteractionHand hand) {
+        if (target instanceof LarvaEntity larva) {
+            if (player.level().isClientSide) {
+                if (larva.larva() != null) ClientScreens.openMeasure(larva.larva(), kind);
+            } else if (kind != Kind.GENES) {
+                RecordStore.submit(player, larva.larva());
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
         if (!(target instanceof BeetleEntity beetle)) return InteractionResult.PASS;
         if (player.level().isClientSide) {
             if (beetle.beetle() != null) ClientScreens.openMeasure(beetle.beetle(), kind);

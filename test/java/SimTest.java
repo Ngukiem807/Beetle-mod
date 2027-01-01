@@ -69,7 +69,7 @@ public class SimTest {
         BeetleData mum2 = BeetleData.load(mum.save());
         check(mum2.sire != null && mum2.sire.id.equals(dad.id), "lưu dữ liệu con đực");
         int budget = mum2.eggsLeft, laid = 0;
-        for (int i = 0; i < 100; i++) if (BiologySimulator.tryLay(mum2, 1, r) != null) laid++;
+        for (int i = 0; i < 200; i++) if (BiologySimulator.tryLay(mum2, 1, r) != null) laid++;
         check(laid == budget, "đẻ đúng số trứng rồi dừng (" + laid + ")");
         int killed = 0;
         for (int i = 0; i < 200; i++) {
@@ -181,7 +181,79 @@ public class SimTest {
         check(young.stage == Stage.ADULT, "bọ non tự cứng vỏ, hết ngủ đông");
 
         phaseThree(r);
+        phaseFour(r);
     }
+    static void phaseFour(Random r) {
+        for (Species s : Species.values()) {
+            BeetleData f = adult(BeetleData.Sex.FEMALE);
+            f.species = s;
+            f.jellyDays = 7 + r.nextInt(30);
+            f.proteinFeeds = r.nextInt(6);
+            int n = BiologySimulator.eggBudget(f);
+            check0(n >= 20 && n <= 80, s + " lứa " + n);
+        }
+        check(true, "mỗi lứa 20-80 trứng");
+
+        BeetleData mum = adult(BeetleData.Sex.FEMALE), dad = adult(BeetleData.Sex.MALE);
+        mum.species = dad.species = Species.KABUTO;
+        int infertile = 0, lethal = 0;
+        Genome carrier = Genome.decode(Genome.average().encode().substring(0, 22) + "10");
+        mum.genome = dad.genome = carrier;
+        for (int i = 0; i < 2000; i++) {
+            BeetleData egg = BeetleData.breed(mum, dad, r);
+            if (!egg.fertile) infertile++;
+            if (egg.genome.lethalHomozygous()) lethal++;
+        }
+        check(infertile > 100 && infertile < 600, "một phần trứng không thụ tinh (" + infertile + "/2000)");
+        check(lethal > 380 && lethal < 620, "bố mẹ cùng mang gene chết: khoảng 1/4 con chết (" + lethal + ")");
+        check(Genome.decode(Genome.average().encode().substring(0, 22)).encode().length() == 24, "đọc gene bản cũ");
+
+        Environment good = new Environment(22, 22, 68, 1, false);
+        BeetleData blank = larva(Stage.EGG);
+        blank.fertile = false;
+        blank.species = Species.KABUTO;
+        run(blank, new Environment(22, 22, 65, 1, false), Species.KABUTO.eggDays * 2, r);
+        check(!blank.isAlive() && blank.stage == Stage.EGG, "trứng không thụ tinh không nở");
+        BeetleData doomed = larva(Stage.L1);
+        doomed.genome = Genome.decode(Genome.average().encode().substring(0, 22) + "11");
+        run(doomed, good, Species.HERCULES.l1Days, r);
+        check(!doomed.isAlive(), "gene chết đồng hợp: chết ở L1");
+
+        Vessel pine = new Vessel(Vessel.Kind.JAR, 800);
+        pine.fill(Vessel.Substrate.CONIFER, 22, r);
+        BeetleData eater = larva(Stage.L2);
+        eater.weight = eater.peakWeight = 10;
+        pine.insert(eater, r);
+        for (int i = 0; i < 40; i++) pine.tick(22, 65, 1, r);
+        check(eater.health < 60 || !eater.isAlive(), "mùn lá kim gây độc");
+        check(!pine.canSeed(), "không lấy mùn độc làm mồi");
+
+        check(Humidity.loss(30, 35, 1) > 3 * Humidity.loss(22, 80, 1), "nóng khô bay hơi nhanh hơn nhiều");
+        check(Math.abs(Humidity.loss(22, 65, 1) - 0.45) < 0.08, "22°C, 65% mất khoảng 0,45%/ngày");
+
+        BeetleData big = sized(Species.HERCULES, Genome.average().withSize(2).withHorn(4), 180, r);
+        BeetleData small = sized(Species.HERCULES, Genome.average().withSize(0).withHorn(0), 40, r);
+        int wins = 0;
+        for (int i = 0; i < 100; i++) if (Sumo.winner(big, small, r) == 0) wins++;
+        check(wins > 90, "con to thắng sumo (" + wins + "/100)");
+
+        double lowest = 1;
+        for (int t = 0; t < 4000; t += 7) {
+            double[] p = Burrow.path(12345, t);
+            for (double v : p) check0(v >= 0 && v <= 1, "đường hang nằm trong hũ");
+            lowest = Math.min(lowest, p[1]);
+        }
+        check(lowest < 0.15, "ấu trùng đào xuống đáy");
+
+        Vessel aged = new Vessel(Vessel.Kind.JAR, 800);
+        aged.lastTime = 123456789L;
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        aged.save(tag);
+        Vessel back = new Vessel(Vessel.Kind.JAR, 800);
+        back.load(tag);
+        check(back.lastTime == 123456789L, "hũ nhớ thời điểm cập nhật");
+    }
+
     static void phaseThree(Random r) {
         // Biome: mọi loài có nơi sống, vùng nào cũng có loài đặc hữu
         for (Species s : Species.values()) {

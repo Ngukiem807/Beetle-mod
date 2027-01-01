@@ -14,6 +14,10 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new VesselScreen(pos));
     }
 
+    public static void openVessel(InteractionHand hand) {
+        Minecraft.getInstance().setScreen(new VesselScreen(hand));
+    }
+
     public static void openMeasure(BeetleData data, MeasureToolItem.Kind kind) {
         Minecraft.getInstance().setScreen(new MeasureScreen(data, kind));
     }

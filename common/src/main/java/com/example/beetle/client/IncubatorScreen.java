@@ -1,5 +1,7 @@
 package com.example.beetle.client;
 
+import com.example.beetle.core.Vessel;
+import com.example.beetle.item.VesselItem;
 import com.example.beetle.menu.IncubatorMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -39,16 +41,25 @@ public class IncubatorScreen extends AbstractContainerScreen<IncubatorMenu> {
             int y = topPos + 37 + row * 22;
             g.fill(leftPos + 4, y, leftPos + 102, y + 2, 0xFF90A4AE);
         }
+        int index = 0;
         for (Slot slot : menu.slots) {
             int x = leftPos + slot.x, y = topPos + slot.y;
             g.fill(x - 1, y - 1, x + 17, y + 17, 0xFF555555);
             g.fill(x, y, x + 16, y + 16, 0xFF8B8B8B);
+            if (index++ < menu.tier.jarSlots && slot.getItem().getItem() instanceof VesselItem) {
+                Vessel v = VesselItem.read(slot.getItem()); // vạch xanh lá: thức ăn, xanh dương: ẩm
+                if (v.hasSubstrate()) g.fill(x, y + 17, x + (int) (16 * v.food), y + 19,
+                        v.food < 0.3 ? 0xFFFF7043 : 0xFF66BB6A);
+                g.fill(x, y + 19, x + (int) (16 * v.humidity / 100), y + 21,
+                        v.humidity < 55 || v.humidity > 78 ? 0xFFEF5350 : 0xFF42A5F5);
+            }
         }
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, 6, 5, 0x303030, false);
+        if (menu.data.get(6) > 1) g.drawString(font, "Hệ " + menu.data.get(6) + " tủ", 106, 100, 0x0D47A1, false);
         g.drawString(font, "Đặt " + menu.data.get(0) + "°C", 106, 19, 0x303030, false);
         g.drawString(font, "Ẩm " + menu.data.get(1) + "%", 106, 47, 0x303030, false);
         boolean on = menu.data.get(4) == 1;

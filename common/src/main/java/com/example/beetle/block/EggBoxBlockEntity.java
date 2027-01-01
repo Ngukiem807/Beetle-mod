@@ -2,6 +2,7 @@ package com.example.beetle.block;
 
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.*;
+import com.example.beetle.item.JarOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +34,8 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
         return null;
     }
 
-    private boolean large() { return getBlockState().is(BeetleContent.LARGE_EGG_BOX.get()); }
+    /** Nén đủ 4 lớp mùn sâu là đủ cho bọ sừng khổng lồ. */
+    private boolean large() { return layers >= 4 || getBlockState().is(BeetleContent.LARGE_EGG_BOX.get()); }
 
     @Override protected boolean hasContent() { return layers > 0 || wood || !beetles.isEmpty(); }
 
@@ -78,12 +80,12 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
         boolean fresh = stack.is(BeetleContent.FRESH_FLAKE_SOIL.get());
         soil |= stack.is(BeetleContent.SUPER_FLAKE_SOIL.get());
         if (soil || fresh) {
-            if (layers >= 2) { say(player, "Hộp đã đủ mùn."); return true; }
+            if (layers >= 4) { say(player, "Hộp đã đầy mùn."); return true; }
             layers++;
             if (fresh) substrateTemp = 50;
             setHumidity(65);
             consume(stack, player);
-            say(player, layers == 1 ? "Đã nén lớp mùn đáy." : "Đã phủ lớp mùn tơi.");
+            say(player, "Đã nén " + layers + "/4 lớp mùn" + (layers == 4 ? " (đủ cho loài khổng lồ)." : "."));
         } else if (stack.is(BeetleContent.SOAKED_WOOD.get())) {
             if (wood) { say(player, "Đã có gỗ."); return true; }
             wood = true;
@@ -99,20 +101,28 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
     }
 
     /** Đổ hộp ra khay: nhặt từng trứng/ấu trùng và bọ mẹ. */
+    /** Thu tối đa 8 trứng/ấu trùng mỗi lần; hũ rỗng đã đổ mùn trong túi được thả thẳng vào. */
     private void harvest(Player player) {
-        int young = 0;
-        List<BeetleData> all = new ArrayList<>(beetles);
-        beetles.clear();
-        for (BeetleData b : all) {
-            if (b.stage != Stage.ADULT) {
-                if (!b.isAlive()) continue; // bỏ trứng hỏng
-                young++;
+        int taken = 0;
+        List<BeetleData> rest = new ArrayList<>();
+        for (BeetleData b : beetles) {
+            if (!b.isAlive() && b.stage != Stage.ADULT) continue; // trứng hỏng bỏ đi
+            if (taken >= 8 && b.stage != Stage.ADULT) {
+                rest.add(b);
+                continue;
             }
-            give(player, BeetleContent.beetleStack(b));
+            if (b.stage != Stage.ADULT) taken++;
+            if (b.stage == Stage.ADULT || !JarOps.intoInventoryJar(player, b, rng)) {
+                give(player, BeetleContent.beetleStack(b));
+            }
         }
-        layers = 0;
-        wood = false;
-        say(player, "Thu được " + young + " trứng/ấu trùng.");
+        beetles.clear();
+        beetles.addAll(rest);
+        if (rest.isEmpty()) {
+            layers = 0;
+            wood = false;
+        }
+        say(player, "Thu được " + taken + " trứng/ấu trùng" + (rest.isEmpty() ? "." : ", còn " + rest.size() + "."));
     }
 
     @Override
@@ -128,7 +138,7 @@ public class EggBoxBlockEntity extends BeetleContainerBlockEntity {
         return (look() == 0 ? Blocks.COARSE_DIRT : look() == 1 ? Blocks.DIRT : Blocks.MUD).defaultBlockState();
     }
 
-    @Override public float soilHeight() { return layers == 0 ? 1 / 16f : layers == 1 ? 4 / 16f : 7 / 16f; }
+    @Override public float soilHeight() { return layers == 0 ? 1 / 16f : (1 + 2.2f * layers) / 16f; }
     @Override public boolean hasWood() { return wood; }
 
     @Override

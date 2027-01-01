@@ -3,6 +3,7 @@ package com.example.beetle.item;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.data.RecordStore;
 import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.entity.LarvaEntity;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -34,6 +35,13 @@ public class InsectNetItem extends Item {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
                                                   InteractionHand hand) {
+        if (target instanceof LarvaEntity larva) {
+            if (!player.level().isClientSide) {
+                larva.collect(player);
+                stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
         if (!(target instanceof BeetleEntity beetle)) return InteractionResult.PASS;
         if (!player.level().isClientSide) capture(stack, player, beetle, hand);
         return InteractionResult.sidedSuccess(player.level().isClientSide);

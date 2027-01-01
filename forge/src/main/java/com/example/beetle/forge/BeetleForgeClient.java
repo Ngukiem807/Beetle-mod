@@ -6,6 +6,11 @@ import com.example.beetle.client.BeetleBoxRenderer;
 import com.example.beetle.client.BeetleEntityRenderer;
 import com.example.beetle.client.IncubatorRenderer;
 import com.example.beetle.client.IncubatorScreen;
+import com.example.beetle.client.ArenaRenderer;
+import com.example.beetle.client.CorpseRenderer;
+import com.example.beetle.client.LarvaEntityRenderer;
+import com.example.beetle.client.RackRenderer;
+import com.example.beetle.client.SpecimenRenderer;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -28,6 +33,11 @@ public final class BeetleForgeClient {
         event.<BeetleContainerBlockEntity>registerBlockEntityRenderer(
                 BeetleContent.EGG_BOX_BE.get(), BeetleBoxRenderer::new);
         event.registerBlockEntityRenderer(BeetleContent.CHAMBER_BE.get(), IncubatorRenderer::new);
+        event.registerBlockEntityRenderer(BeetleContent.RACK_BE.get(), RackRenderer::new);
+        event.registerBlockEntityRenderer(BeetleContent.FRAME_BE.get(), SpecimenRenderer::new);
+        event.registerBlockEntityRenderer(BeetleContent.ARENA_BE.get(), ArenaRenderer::new);
+        event.registerBlockEntityRenderer(BeetleContent.CORPSE_BE.get(), CorpseRenderer::new);
+        event.registerEntityRenderer(BeetleContent.LARVA_ENTITY.get(), LarvaEntityRenderer::new);
         event.registerEntityRenderer(BeetleContent.BEETLE_ENTITY.get(), BeetleEntityRenderer::new);
     }
 

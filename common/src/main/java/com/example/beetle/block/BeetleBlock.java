@@ -1,7 +1,18 @@
 package com.example.beetle.block;
 
+import com.example.beetle.BeetleContent;
 import com.example.beetle.client.ClientScreens;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,7 +33,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import java.util.function.BiFunction;
 
 /** Block chung cho hộp nuôi, hộp ghép đôi, hộp đẻ, thùng ủ và tủ mát. */
-public class BeetleBlock extends BaseEntityBlock {
+public class BeetleBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
+    /** Đặt trong nước thì nước vẫn tràn quanh khối, như bậc đá. */
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     /** Hũ nuôi: độ ẩm. Thùng ủ: rỗng/nóng/chín. Tủ mát: tắt/bật. */
     public static final IntegerProperty LOOK = IntegerProperty.create("look", 0, 3);
 
@@ -31,14 +44,41 @@ public class BeetleBlock extends BaseEntityBlock {
     public BeetleBlock(Properties props, BiFunction<BlockPos, BlockState, ? extends BeetleBlockEntity> factory) {
         super(props);
         this.factory = factory;
-        registerDefaultState(stateDefinition.any().setValue(LOOK, 0));
+        registerDefaultState(stateDefinition.any().setValue(LOOK, 0).setValue(WATERLOGGED, false));
     }
 
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(LOOK);
+        builder.add(LOOK, WATERLOGGED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        boolean water = context.getLevel().getFluidState(context.getClickedPos()).getType() == Fluids.WATER;
+        return defaultBlockState().setValue(WATERLOGGED, water);
+    }
+
+    @Override
+    public FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level,
+                                  BlockPos pos, BlockPos neighborPos) {
+        if (state.getValue(WATERLOGGED)) level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+    }
+
+    /** Máy cấp ẩm đang chạy thì phun sương. */
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (state.getBlock() == BeetleContent.HUMIDIFIER.get() && state.getValue(LOOK) == 1) {
+            level.addParticle(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                    (random.nextDouble() - 0.5) * 0.02, 0.03, (random.nextDouble() - 0.5) * 0.02);
+        }
     }
 
     @Override
@@ -76,8 +116,16 @@ public class BeetleBlock extends BaseEntityBlock {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
+        // Đồng hồ thử nghiệm: tua 10 ngày Minecraft cho riêng khối được bấm
+        if (stack.is(BeetleContent.DEBUG_CLOCK.get()) && player.getAbilities().instabuild) {
+            if (!level.isClientSide) {
+                be.skip(BeetleBlockEntity.SKIP_DAYS, true);
+                BeetleBlockEntity.say(player, "Đã tua 10 ngày Minecraft (tự giữ ẩm, thay mùn). Shift để tua mà không chăm.");
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (level.isClientSide) {
-            if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && be instanceof RearingBoxBlockEntity) {
+            if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && be instanceof BeetleContainerBlockEntity) {
                 ClientScreens.openVessel(pos);
             }
             return InteractionResult.SUCCESS;

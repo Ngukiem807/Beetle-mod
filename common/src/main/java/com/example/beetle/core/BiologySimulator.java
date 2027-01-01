@@ -73,6 +73,10 @@ public final class BiologySimulator {
     }
 
     private static void egg(BeetleData b, Environment env, double days) {
+        if (!b.fertile) { // trông như trứng thường, rồi lặng lẽ hỏng
+            if (b.stageDays > b.species.eggDays * 1.6) b.kill("Trứng không nở");
+            return;
+        }
         if (env.humidity() < 60 || env.humidity() > 70) {
             double off = env.humidity() < 60 ? 60 - env.humidity() : env.humidity() - 70;
             b.eggRot += off * 0.004 * days;
@@ -83,6 +87,16 @@ public final class BiologySimulator {
 
     private static void larva(BeetleData b, Environment env, double temp, double days) {
         Species s = b.species;
+        if (b.stage == Stage.L1 && b.genome.lethalHomozygous() && b.stageDays > s.l1Days * 0.5
+                || b.stage == Stage.L2 && b.weak && b.stageDays > s.l2Days * 0.3) {
+            b.kill("Chết không rõ nguyên nhân");
+            return;
+        }
+        if (env.toxic()) {
+            b.damage(2.5 * days, "Trúng độc gỗ lá kim");
+            b.weight *= Math.pow(0.995, days);
+            if (!b.isAlive()) return;
+        }
         L3Phase phase = b.l3Phase();
         boolean feeding = phase != L3Phase.LATE;
         if (feeding && env.food() <= 0) b.damage(2 * days, "Chết đói");
@@ -268,8 +282,14 @@ public final class BiologySimulator {
     public static final double DAYS_PER_EGG = 1.5;
 
     /** Jelly càng lâu và càng giàu đạm thì đẻ càng nhiều. */
+    /** Một lứa 20-80 trứng: bọ hoa đẻ nhiều, kẹp kìm ít; ăn thạch và đạm thì đẻ nhiều hơn. */
     public static int eggBudget(BeetleData female) {
-        return 8 + (int) Math.min(10, female.jellyDays / 3) + Math.min(10, female.proteinFeeds * 2);
+        int base = switch (female.species.family) {
+            case CETONIINAE -> 40;
+            case DYNASTINAE -> 30;
+            case LUCANIDAE -> 20;
+        };
+        return Math.min(80, base + (int) Math.min(25, female.jellyDays) + Math.min(25, female.proteinFeeds * 5));
     }
 
     /** Ghép đôi và ghi lại con đực vào con cái nếu thành công. */

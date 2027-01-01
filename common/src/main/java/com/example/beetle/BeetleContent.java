@@ -9,6 +9,10 @@ import com.example.beetle.core.L3Phase;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
 import com.example.beetle.entity.BeetleEntity;
+import com.example.beetle.entity.LarvaEntity;
+import com.example.beetle.item.DebugClockItem;
+import com.example.beetle.item.FrassItem;
+import com.example.beetle.item.MicroscopeItem;
 import com.example.beetle.item.BeetleItem;
 import com.example.beetle.item.BeetleSpawnEggs;
 import com.example.beetle.item.EncyclopediaItem;
@@ -63,6 +67,7 @@ public final class BeetleContent {
                 String name, Supplier<RecipeSerializer<T>> factory);
         /** Đăng ký entity kèm thuộc tính và điều kiện sinh. */
         Supplier<EntityType<BeetleEntity>> entity(String name, Supplier<EntityType<BeetleEntity>> factory);
+        Supplier<EntityType<LarvaEntity>> larvaEntity(String name, Supplier<EntityType<LarvaEntity>> factory);
         Supplier<Item> spawnEgg(String name, Supplier<EntityType<BeetleEntity>> type, int background, int spots);
         void creativeTab(String name, Component title, Supplier<ItemStack> icon,
                          Consumer<CreativeModeTab.Output> filler);
@@ -70,7 +75,15 @@ public final class BeetleContent {
 
     public static Supplier<Block> JAR_500, REARING_BOX, JAR_1400, JAR_3200, KINSHI_JAR, KINSHI_JAR_LARGE,
             CELL, MATING_BOX, EGG_BOX, LARGE_EGG_BOX, BARREL, MINI_CHAMBER, BREEDING_CHAMBER, LARGE_CHAMBER,
-            ROTTEN_WOOD, FRUIT_TRAP, LIGHT_TRAP;
+            ROTTEN_WOOD, FRUIT_TRAP, LIGHT_TRAP, RACK, HUMIDIFIER, MIXER, ARENA, SPECIMEN_FRAME, CORPSE,
+            DEAD_LOG, DEAD_CONIFER_LOG, CONIFER_ROTTEN_WOOD, FLORAL_FOAM_BLOCK;
+    public static Supplier<BlockEntityType<RackBlockEntity>> RACK_BE;
+    public static Supplier<BlockEntityType<AutoHumidifierBlockEntity>> HUMIDIFIER_BE;
+    public static Supplier<BlockEntityType<AutoMixerBlockEntity>> MIXER_BE;
+    public static Supplier<BlockEntityType<ArenaBlockEntity>> ARENA_BE;
+    public static Supplier<BlockEntityType<SpecimenFrameBlockEntity>> FRAME_BE;
+    public static Supplier<BlockEntityType<CorpseBlockEntity>> CORPSE_BE;
+    public static Supplier<EntityType<LarvaEntity>> LARVA_ENTITY;
     public static Supplier<BlockEntityType<RearingBoxBlockEntity>> REARING_BOX_BE;
     public static Supplier<BlockEntityType<PupalCellBlockEntity>> CELL_BE;
     public static Supplier<BlockEntityType<MatingBoxBlockEntity>> MATING_BOX_BE;
@@ -86,7 +99,7 @@ public final class BeetleContent {
             WATER_SPRAYER, MANDIBLE_TIE, SOIL_SCOOP, CELL_CARVER, FLORAL_FOAM, MITE_TREATMENT, PEAT_MOSS,
             ADDITIVE_POWDER, BEETLE_JELLY, PROTEIN_JELLY, FLAKE_SOIL, SUPER_FLAKE_SOIL, FRESH_FLAKE_SOIL,
             SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, KINSHI_BOTTLE, ARTIFICIAL_CELL,
-            BEETLE_LURE, ENCYCLOPEDIA;
+            BEETLE_LURE, ENCYCLOPEDIA, ETHANOL, CHITIN, FRASS, MICROSCOPE, CONIFER_SAWDUST, CONIFER_SOIL;
 
     private static final List<Supplier<Item>> ITEM_TAB = new ArrayList<>();
 
@@ -115,6 +128,28 @@ public final class BeetleContent {
             return look == 1 || look == 2 ? 15 : 0;
         }), TrapBlockEntity::light));
 
+        RACK = r.block("beetle_rack", () -> new RackBlock(glassy()));
+        HUMIDIFIER = box(r, "auto_humidifier", AutoHumidifierBlockEntity::new);
+        MIXER = box(r, "auto_mixer", AutoMixerBlockEntity::new);
+        ARENA = box(r, "beetle_arena", ArenaBlockEntity::new);
+        SPECIMEN_FRAME = r.block("specimen_frame", () -> new SpecimenFrameBlock(glassy()));
+        CORPSE = r.block("beetle_corpse", () -> new CorpseBlock(
+                BlockBehaviour.Properties.of().strength(0.1f).noOcclusion().noCollission()));
+        DEAD_LOG = r.block("dead_log", () -> new DeadLogBlock(
+                BlockBehaviour.Properties.of().strength(1.5f).randomTicks(), ROTTEN_WOOD));
+        CONIFER_ROTTEN_WOOD = r.block("conifer_rotten_wood",
+                () -> new Block(BlockBehaviour.Properties.of().strength(1.2f)));
+        DEAD_CONIFER_LOG = r.block("dead_conifer_log", () -> new DeadLogBlock(
+                BlockBehaviour.Properties.of().strength(1.5f).randomTicks(), CONIFER_ROTTEN_WOOD));
+        FLORAL_FOAM_BLOCK = r.block("floral_foam_block",
+                () -> new FloralFoamBlock(BlockBehaviour.Properties.of().strength(0.4f).randomTicks()));
+
+        RACK_BE = r.blockEntity("beetle_rack", RackBlockEntity::new, List.of(RACK));
+        HUMIDIFIER_BE = r.blockEntity("auto_humidifier", AutoHumidifierBlockEntity::new, List.of(HUMIDIFIER));
+        MIXER_BE = r.blockEntity("auto_mixer", AutoMixerBlockEntity::new, List.of(MIXER));
+        ARENA_BE = r.blockEntity("beetle_arena", ArenaBlockEntity::new, List.of(ARENA));
+        FRAME_BE = r.blockEntity("specimen_frame", SpecimenFrameBlockEntity::new, List.of(SPECIMEN_FRAME));
+        CORPSE_BE = r.blockEntity("beetle_corpse", CorpseBlockEntity::new, List.of(CORPSE));
         REARING_BOX_BE = r.blockEntity("rearing_box", RearingBoxBlockEntity::new,
                 List.of(REARING_BOX, JAR_500, JAR_1400, JAR_3200, KINSHI_JAR, KINSHI_JAR_LARGE));
         CELL_BE = r.blockEntity("artificial_pupal_cell", PupalCellBlockEntity::new, List.of(CELL));
@@ -131,6 +166,11 @@ public final class BeetleContent {
                 .sized(0.5f, 0.3f)
                 .clientTrackingRange(8)
                 .build(ID + ":beetle"));
+        LARVA_ENTITY = r.larvaEntity("larva", () -> EntityType.Builder
+                .<LarvaEntity>of(LarvaEntity::new, MobCategory.AMBIENT)
+                .sized(0.35f, 0.2f)
+                .clientTrackingRange(8)
+                .build(ID + ":larva"));
         MINI_MENU = r.menu("mini_incubator", () -> new MenuType<>(IncubatorMenu::mini, FeatureFlags.VANILLA_SET));
         STANDARD_MENU = r.menu("standard_incubator",
                 () -> new MenuType<>(IncubatorMenu::standard, FeatureFlags.VANILLA_SET));
@@ -146,11 +186,19 @@ public final class BeetleContent {
         ARTIFICIAL_CELL = vessel(r, "artificial_pupal_cell", CELL);
         blockItem(r, "mating_box", MATING_BOX);
         blockItem(r, "egg_box", EGG_BOX);
-        blockItem(r, "large_egg_box", LARGE_EGG_BOX);
+        hidden(r, "large_egg_box", LARGE_EGG_BOX); // trùng công dụng: chỉ giữ cho thế giới cũ
         blockItem(r, "fermentation_barrel", BARREL);
-        blockItem(r, "mini_breeding_chamber", MINI_CHAMBER);
+        hidden(r, "mini_breeding_chamber", MINI_CHAMBER);
         blockItem(r, "breeding_chamber", BREEDING_CHAMBER);
-        blockItem(r, "large_breeding_chamber", LARGE_CHAMBER);
+        hidden(r, "large_breeding_chamber", LARGE_CHAMBER);
+        blockItem(r, "beetle_rack", RACK);
+        blockItem(r, "auto_humidifier", HUMIDIFIER);
+        blockItem(r, "auto_mixer", MIXER);
+        blockItem(r, "beetle_arena", ARENA);
+        blockItem(r, "specimen_frame", SPECIMEN_FRAME);
+        blockItem(r, "dead_log", DEAD_LOG);
+        blockItem(r, "dead_conifer_log", DEAD_CONIFER_LOG);
+        blockItem(r, "conifer_rotten_wood", CONIFER_ROTTEN_WOOD);
         blockItem(r, "white_rotten_wood", ROTTEN_WOOD);
         blockItem(r, "fermented_fruit_trap", FRUIT_TRAP);
         blockItem(r, "light_trap", LIGHT_TRAP);
@@ -166,7 +214,14 @@ public final class BeetleContent {
         GENE_ANALYZER = measure(r, "gene_analyzer", MeasureToolItem.Kind.GENES);
         SOIL_SCOOP = listed(r, "soil_scoop", () -> new SoilScoopItem(new Item.Properties().stacksTo(1)));
         CELL_CARVER = listed(r, "cell_carver", () -> new Item(new Item.Properties().durability(64)));
-        FLORAL_FOAM = listed(r, "floral_foam_block", () -> new FloralFoamItem(new Item.Properties().stacksTo(16)));
+        FLORAL_FOAM = listed(r, "floral_foam_block",
+                () -> new FloralFoamItem(FLORAL_FOAM_BLOCK.get(), new Item.Properties().stacksTo(16)));
+        MICROSCOPE = listed(r, "microscope", () -> new MicroscopeItem(new Item.Properties().stacksTo(1)));
+        FRASS = listed(r, "frass", () -> new FrassItem(new Item.Properties()));
+        CHITIN = stack(r, "chitin");
+        ETHANOL = stack(r, "ethanol");
+        CONIFER_SAWDUST = stack(r, "conifer_sawdust");
+        CONIFER_SOIL = stack(r, "conifer_flake_soil");
         WATER_SPRAYER = tool(r, "water_sprayer");
         MANDIBLE_TIE = tool(r, "mandible_tie");
         MITE_TREATMENT = stack(r, "mite_treatment");
@@ -181,7 +236,7 @@ public final class BeetleContent {
         BRAN = stack(r, "bran");
         YEAST = stack(r, "yeast");
         SOAKED_WOOD = stack(r, "soaked_rotten_wood");
-        DEBUG_CLOCK = tool(r, "debug_clock");
+        DEBUG_CLOCK = listed(r, "debug_clock", () -> new DebugClockItem(new Item.Properties().stacksTo(1)));
 
         // Hai trang riêng trong kho đồ Creative: vật phẩm và bọ
         r.creativeTab("items", Component.translatable("itemGroup.beetlebreeding.items"),
@@ -221,6 +276,11 @@ public final class BeetleContent {
                                        BiFunction<BlockPos, BlockState, ? extends BeetleBlockEntity> factory) {
         return r.block(name, () -> new BeetleBlock(
                 BlockBehaviour.Properties.of().strength(1.0f).noOcclusion(), factory));
+    }
+
+    /** Đăng ký nhưng không hiện trong Creative và không có công thức. */
+    private static void hidden(Registrar r, String name, Supplier<Block> block) {
+        r.item(name, () -> new BlockItem(block.get(), new Item.Properties()));
     }
 
     private static void blockItem(Registrar r, String name, Supplier<Block> block) {

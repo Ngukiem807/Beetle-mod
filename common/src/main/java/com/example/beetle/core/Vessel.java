@@ -12,7 +12,8 @@ import net.minecraft.nbt.CompoundTag;
  */
 public final class Vessel {
     public enum Substrate {
-        EMPTY("trống"), FLAKE("mùn Flake"), SUPER_FLAKE("mùn Super Flake"), FRESH("mùn đang ủ"), KINSHI("nấm Kinshi");
+        EMPTY("trống"), FLAKE("mùn Flake"), SUPER_FLAKE("mùn Super Flake"), FRESH("mùn đang ủ"), KINSHI("nấm Kinshi"),
+        CONIFER("mùn lá kim (độc)");
 
         public final String label;
         Substrate(String label) { this.label = label; }
@@ -29,6 +30,8 @@ public final class Vessel {
     public double food, humidity = 65, substrateTemp = 22;
     public boolean acclimated, holeCarved, mites, locked;
     public int carve = -1;
+    public long lastTime = -1;   // lần cập nhật cuối, để hũ dạng item vẫn tính tiếp
+    public double exposure = 1;  // độ hở khí, do nơi đang chứa đặt (không lưu)
     private UUID lastLarva; // ấu trùng vừa lấy ra: bỏ lại đúng hũ cũ thì không sốc
 
     public Vessel(Kind kind, int volumeMl) { this(kind, volumeMl, new ArrayList<>()); }
@@ -49,7 +52,10 @@ public final class Vessel {
     public boolean kinshi() { return substrate == Substrate.KINSHI; }
     public boolean hasSubstrate() { return substrate != Substrate.EMPTY; }
     /** Mùn cũ còn đủ tốt để xúc đem cấy vi sinh. */
-    public boolean canSeed() { return hasSubstrate() && !kinshi() && substrate != Substrate.FRESH && food > 0.25 && !mites; }
+    public boolean canSeed() {
+        return hasSubstrate() && !kinshi() && substrate != Substrate.FRESH && substrate != Substrate.CONIFER
+                && food > 0.25 && !mites;
+    }
 
     // ---------- Thao tác ----------
 
@@ -66,6 +72,14 @@ public final class Vessel {
         acclimated = oldIsGood; // còn lại một phần mùn cũ tốt thì tự được cấy
         for (BeetleData b : beetles) shocked |= b.moveToSubstrate(acclimated, s == Substrate.KINSHI, rng);
         return shocked;
+    }
+
+    /** Máy trộn thay mùn kèm mùn mồi nên không sốc. */
+    public void refillSeeded(Substrate s) {
+        substrate = s;
+        food = 1;
+        mites = false;
+        acclimated = true;
     }
 
     /** Trộn 20-30% mùn cũ còn tốt (bằng xẻng) vào hũ mới. */
@@ -110,12 +124,12 @@ public final class Vessel {
     // ---------- Mô phỏng ----------
 
     /**
-     * @param airHumidity độ ẩm không khí trong tủ mát, NaN nếu đặt ngoài
+     * @param airHumidity độ ẩm không khí quanh hũ (%), NaN nếu không biết
      */
     public void tick(double airTemp, double airHumidity, double days, Random rng) {
         substrateTemp = airTemp + (substrateTemp - airTemp) * Math.exp(-0.15 * days);
-        double decay = kind == Kind.CELL ? 0.5 : airTemp > 26 ? 0.9 : 0.45;
-        if (!Double.isNaN(airHumidity)) decay *= airHumidity >= 70 ? 0.15 : 1.3; // tủ không cấp ẩm thì làm khô
+        double rh = Double.isNaN(airHumidity) ? 65 : airHumidity;
+        double decay = Humidity.loss(airTemp, rh, exposure * (kind == Kind.CELL ? 1.1 : 1));
         if (locked) decay *= 0.1;
         humidity = Math.max(0, humidity - decay * days);
 
@@ -123,7 +137,7 @@ public final class Vessel {
         if (mites) quality *= 0.85;
         double available = kind == Kind.CELL ? 1 : hasSubstrate() ? food : 0;
         Environment env = new Environment(airTemp, substrateTemp, humidity, available, kinshi(),
-                kind == Kind.CELL ? 0 : volumeMl, quality);
+                kind == Kind.CELL ? 0 : volumeMl, quality, substrate == Substrate.CONIFER);
         double eaten = 0;
         for (BeetleData b : beetles) {
             BiologySimulator.onBiologicalTick(b, env, days, rng);
@@ -157,6 +171,7 @@ public final class Vessel {
         t.putBoolean("Mites", mites);
         t.putBoolean("Locked", locked);
         t.putInt("Carve", carve);
+        t.putLong("Time", lastTime);
         if (lastLarva != null) t.putUUID("LastLarva", lastLarva);
     }
 
@@ -172,6 +187,7 @@ public final class Vessel {
         mites = t.getBoolean("Mites");
         locked = t.getBoolean("Locked");
         if (t.contains("Carve")) carve = t.getInt("Carve");
+        lastTime = t.contains("Time") ? t.getLong("Time") : -1;
         lastLarva = t.hasUUID("LastLarva") ? t.getUUID("LastLarva") : null;
     }
 }

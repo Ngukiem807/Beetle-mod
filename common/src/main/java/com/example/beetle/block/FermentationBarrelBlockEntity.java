@@ -20,6 +20,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
     private int sawdust, bran, yeast;
     private double day = -1;           // -1 = chưa bắt đầu
     private boolean enriched;          // đã trộn bột dinh dưỡng -> Super Flake
+    private boolean conifer;           // có mùn cưa lá kim -> mẻ mùn độc
     private long lastGameTime = -1;
 
     public FermentationBarrelBlockEntity(BlockPos pos, BlockState state) {
@@ -27,6 +28,12 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
     }
 
     private int look() { return day < 0 ? 0 : Fermentation.ready(day) ? 2 : 1; }
+
+    @Override
+    public void skip(double bioDays, boolean care) {
+        if (day >= 0) day = Math.min(1000, day + bioDays);
+        sync(look());
+    }
 
     @Override
     public void serverTick() {
@@ -40,10 +47,10 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        if (stack.is(BeetleContent.DEBUG_CLOCK.get()) && player.getAbilities().instabuild) {
-            if (day >= 0) day += 10;
-        } else if (stack.is(BeetleContent.SAWDUST.get())) {
+        if (stack.is(BeetleContent.SAWDUST.get())) {
             if (day < 0 && sawdust < SAWDUST) { sawdust++; consume(stack, player); }
+        } else if (stack.is(BeetleContent.CONIFER_SAWDUST.get())) {
+            if (day < 0 && sawdust < SAWDUST) { sawdust++; conifer = true; consume(stack, player); }
         } else if (stack.is(BeetleContent.BRAN.get())) {
             if (day < 0 && bran < BRAN) { bran++; consume(stack, player); }
         } else if (stack.is(BeetleContent.ADDITIVE_POWDER.get())) {
@@ -85,7 +92,8 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
     public List<ItemStack> removeContents() {
         List<ItemStack> out = new ArrayList<>();
         if (day >= 0) {
-            Item soil = !Fermentation.ready(day) ? BeetleContent.FRESH_FLAKE_SOIL.get()
+            Item soil = conifer ? BeetleContent.CONIFER_SOIL.get()
+                    : !Fermentation.ready(day) ? BeetleContent.FRESH_FLAKE_SOIL.get()
                     : enriched ? BeetleContent.SUPER_FLAKE_SOIL.get() : BeetleContent.FLAKE_SOIL.get();
             out.add(new ItemStack(soil, 4));
         } else {
@@ -96,6 +104,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         sawdust = bran = yeast = 0;
         day = -1;
         enriched = false;
+        conifer = false;
         return out;
     }
 
@@ -107,6 +116,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         tag.putInt("Yeast", yeast);
         tag.putDouble("Day", day);
         tag.putBoolean("Enriched", enriched);
+        tag.putBoolean("Conifer", conifer);
         tag.putLong("LastTime", lastGameTime);
     }
 
@@ -118,6 +128,7 @@ public class FermentationBarrelBlockEntity extends BeetleBlockEntity {
         yeast = tag.getInt("Yeast");
         day = tag.contains("Day") ? tag.getDouble("Day") : -1;
         enriched = tag.getBoolean("Enriched");
+        conifer = tag.getBoolean("Conifer");
         lastGameTime = tag.contains("LastTime") ? tag.getLong("LastTime") : -1;
     }
 }

@@ -4,6 +4,7 @@ import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
 import com.example.beetle.block.JarBlock;
 import com.example.beetle.block.PupalCellBlockEntity;
+import com.example.beetle.block.RearingBoxBlockEntity;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.L3Phase;
 import com.example.beetle.core.Species;
@@ -32,6 +33,13 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
         float[] inner = be.getBlockState().getBlock() instanceof JarBlock jar ? jar.inner() : null;
         boolean tray = be instanceof PupalCellBlockEntity;
         float top = tray ? 2.2f / 16 : be.soilHeight();
+        if (inner != null && be instanceof RearingBoxBlockEntity jar) { // hũ: mùn có đường hầm
+            float now = be.getLevel() == null ? 0 : (be.getLevel().getGameTime() % 72000L) + partialTick;
+            JarRenderer.draw(pose, buffers, jar.vessel(), inner[0] / 16 + 0.005f, 0.07f, inner[1] / 16 + 0.005f,
+                    (inner[2] - inner[0]) / 16 - 0.01f, (inner[4] - 1.5f) / 16, (inner[3] - inner[1]) / 16 - 0.01f,
+                    now, light, overlay);
+            return;
+        }
         BlockState soil = be.soilState();
         if (soil != null) {
             if (inner == null) {

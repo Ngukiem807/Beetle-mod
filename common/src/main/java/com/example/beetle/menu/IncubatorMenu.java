@@ -58,7 +58,7 @@ public class IncubatorMenu extends AbstractContainerMenu {
     }
 
     private static IncubatorMenu client(int id, Inventory inventory, Tier tier) {
-        return new IncubatorMenu(id, inventory, new SimpleContainer(tier.size()), tier, new SimpleContainerData(6));
+        return new IncubatorMenu(id, inventory, new SimpleContainer(tier.size()), tier, new SimpleContainerData(7));
     }
 
     public static IncubatorMenu mini(int id, Inventory inventory) { return client(id, inventory, Tier.MINI); }

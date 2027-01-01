@@ -3,6 +3,9 @@ package com.example.beetle.block;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -35,7 +38,12 @@ public class MatingBoxBlockEntity extends BeetleContainerBlockEntity {
         if (pairTimer < 1) return;
         pairTimer = 0;
         lastResult = switch (BiologySimulator.mate(male, female, rng)) {
-            case OK -> "Giao phối thành công!";
+            case OK -> {
+                if (level instanceof ServerLevel server) {
+                    ExperienceOrb.award(server, Vec3.atCenterOf(worldPosition), 3 + rng.nextInt(5));
+                }
+                yield "Giao phối thành công!";
+            }
             case NOT_READY -> "Chưa chín sinh dục (cần ăn jelly đủ 7 ngày).";
             case FEMALE_KILLED -> "Con đực đã kẹp chết con cái!";
             case INVALID -> "Cặp không hợp lệ.";

@@ -4,7 +4,7 @@ import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
 import com.example.beetle.core.Vessel;
-import com.example.beetle.item.SoilScoopItem;
+import com.example.beetle.item.JarOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -41,8 +41,28 @@ public class RearingBoxBlockEntity extends BeetleContainerBlockEntity {
     @Override protected void simulate(double days) {}
 
     @Override
+    public void serverTick() {
+        super.serverTick();
+        if (level.getGameTime() % 100 == 0) vessel.lastTime = level.getGameTime();
+    }
+
+    @Override
+    protected void care() {
+        super.care();
+        if (vessel.hasSubstrate() && !vessel.kinshi() && vessel.food < 0.2) vessel.refillSeeded(vessel.substrate);
+        if (vessel.kinshi() && vessel.food < 0.2) vessel.food = 1;
+    }
+
+    /** Thành item thì vẫn tính giờ tiếp từ lúc này. */
+    @Override
+    public ItemStack toItem() {
+        if (level != null) vessel.lastTime = level.getGameTime();
+        return super.toItem();
+    }
+
+    @Override
     protected void tickStep(double days) {
-        vessel.tick(airTemp, Double.NaN, days, rng);
+        vessel.tick(airTemp, airRh, days, rng);
         logTimer += days;
         if (logTimer >= 25 && !beetles.isEmpty()) { // 20 mốc phủ khoảng 500 ngày
             logTimer = 0;
@@ -70,52 +90,11 @@ public class RearingBoxBlockEntity extends BeetleContainerBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        Vessel.Substrate soil = stack.is(BeetleContent.FLAKE_SOIL.get()) ? Vessel.Substrate.FLAKE
-                : stack.is(BeetleContent.SUPER_FLAKE_SOIL.get()) ? Vessel.Substrate.SUPER_FLAKE
-                : stack.is(BeetleContent.FRESH_FLAKE_SOIL.get()) ? Vessel.Substrate.FRESH : null;
-        if (soil != null) {
-            if (vessel.kinshi()) { say(player, "Chai nấm không đổ thêm mùn."); return true; }
-            int need = soilsFor(vessel.volumeMl);
-            if (!player.getAbilities().instabuild && stack.getCount() < need) {
-                say(player, "Hũ này cần " + need + " phần mùn.");
-                return true;
-            }
-            boolean shocked = vessel.fill(soil, airTemp, rng);
-            if (!player.getAbilities().instabuild) stack.shrink(need);
-            say(player, shocked ? "Đã thay mùn, ấu trùng bị sốc vi sinh." : "Đã nén mùn vào hũ.");
-        } else if (stack.is(BeetleContent.KINSHI_BOTTLE.get()) && vessel.kind == Vessel.Kind.JAR) {
-            vessel.fill(Vessel.Substrate.KINSHI, airTemp, rng);
-            vessel.holeCarved = true;
-            consume(stack, player);
-        } else if (stack.is(BeetleContent.SOIL_SCOOP.get())) {
-            scoop(stack, player);
-        } else if (stack.is(BeetleContent.MITE_TREATMENT.get())) {
-            if (!vessel.mites) { say(player, "Hũ không có mạt."); return true; }
-            vessel.mites = false;
-            consume(stack, player);
-            say(player, "Đã khử mạt.");
-        } else {
-            return super.useItem(stack, player);
-        }
+        String message = JarOps.apply(vessel, stack, player, airTemp, rng);
+        if (message == null) return super.useItem(stack, player);
+        say(player, message);
         sync(look());
         return true;
-    }
-
-    /** Xẻng: khoét lỗ nấm, xúc mùn cũ còn tốt, hoặc trộn mùn cũ vào hũ mới. */
-    private void scoop(ItemStack stack, Player player) {
-        if (vessel.kinshi() && !vessel.holeCarved) {
-            vessel.holeCarved = true;
-            say(player, "Đã khoét lỗ trên mặt nấm.");
-        } else if (SoilScoopItem.seeded(stack) && vessel.acclimate()) {
-            SoilScoopItem.setSeeded(stack, false);
-            say(player, "Đã trộn mùn cũ (20-30%) vào mùn mới. Vi sinh đã được cấy.");
-        } else if (!SoilScoopItem.seeded(stack) && vessel.canSeed()) {
-            SoilScoopItem.setSeeded(stack, true);
-            vessel.food = Math.max(0, vessel.food - 0.05);
-            say(player, "Đã xúc mùn cũ còn tốt. Chuột phải vào hũ mới để trộn.");
-        } else {
-            say(player, "Shift + xẻng để lấy ấu trùng ra. Mùn đã hỏng hoặc hũ đã được cấy vi sinh.");
-        }
     }
 
     @Override
@@ -160,6 +139,7 @@ public class RearingBoxBlockEntity extends BeetleContainerBlockEntity {
     public void load(CompoundTag tag) {
         super.load(tag);
         vessel.load(tag);
+        if (vessel.lastTime >= 0) lastGameTime = vessel.lastTime; // bù thời gian hũ nằm trong túi
         logTimer = tag.getDouble("LogTimer");
         weightLog.clear();
         for (int w : tag.getIntArray("WeightLog")) weightLog.add(w);
