@@ -1,0 +1,55 @@
+{
+ "variants": {
+  "origin=0": [
+   {
+    "model": "beetlebreeding:block/dug_soil"
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 90
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 180
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 270
+   }
+  ],
+  "origin=1": [
+   {
+    "model": "beetlebreeding:block/dug_soil"
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 90
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 180
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 270
+   }
+  ],
+  "origin=2": [
+   {
+    "model": "beetlebreeding:block/dug_soil"
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 90
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 180
+   },
+   {
+    "model": "beetlebreeding:block/dug_soil",
+    "y": 270
+   }
+  ]
+ }
+}

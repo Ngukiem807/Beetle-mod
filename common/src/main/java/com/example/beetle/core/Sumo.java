@@ -12,7 +12,20 @@ public final class Sumo {
         double weapon = b.sex == BeetleData.Sex.MALE && b.species.hasWeapon()
                 ? 0.8 + 0.4 * b.genome.hornScore() : 0.5;
         double fit = Math.max(0.2, b.health / 100) * (1 + Math.min(7, b.jellyDays) / 25);
-        return size * weapon * fit * (b.deformed ? 0.8 : 1);
+        return size * weapon * reach(b) * fit * (b.deformed ? 0.8 : 1);
+    }
+
+    /** Gene sừng/kìm dài cho lợi thế tầm với. */
+    public static double reach(BeetleData b) { return SizeModel.longWeapon(b) ? 1.12 : 1; }
+
+    /** Miếng đánh quyết định, để thông báo. */
+    public static String technique(BeetleData winner, Random r) {
+        String[] moves = !winner.species.hasWeapon() || winner.sex != BeetleData.Sex.MALE
+                ? new String[]{"húc đẩy", "luồn đầu lật ngửa"}
+                : winner.species.family == Species.Family.LUCANIDAE
+                ? new String[]{"kẹp nhấc bằng kìm", "quật ngửa bằng kìm", "khoá kìm đẩy lui"}
+                : new String[]{"hất tung bằng sừng", "nâng bổng bằng sừng", "húc đẩy"};
+        return moves[r.nextInt(moves.length)];
     }
 
     /** @return 0 nếu a thắng, 1 nếu b thắng */

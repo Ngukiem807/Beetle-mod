@@ -1,6 +1,8 @@
 package com.example.beetle.entity;
 
 import com.example.beetle.BeetleContent;
+import com.example.beetle.block.DugSoilBlock;
+import net.minecraft.world.level.GameRules;
 import com.example.beetle.block.Climate;
 import com.example.beetle.block.DeadLogBlock;
 import com.example.beetle.block.RottenWoodBlock;
@@ -190,6 +192,7 @@ public class LarvaEntity extends PathfinderMob {
             }
         } else if (surfaceTicks-- <= 0 && onGround() && diggable(level().getBlockState(below))) {
             entityData.set(BURROWED, true);
+            if (level().getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) DugSoilBlock.dig(level(), below);
             playSound(SoundEvents.GRAVEL_PLACE, 0.3f, 1.4f);
         }
     }

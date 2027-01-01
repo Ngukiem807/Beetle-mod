@@ -158,6 +158,9 @@ public class BeetleItem extends Item {
         }
         if (b.stage.isImago()) line(tooltip, "Shift + chuột phải lên khối để thả");
         if (b.sizeMm > 0) line(tooltip, String.format(Locale.ROOT, "Dài %.1f mm | hạng %s", b.sizeMm, SizeModel.rank(b)));
+        double horn = SizeModel.weaponMm(b);
+        if (b.stage.isImago() && horn > 0) line(tooltip, String.format(Locale.ROOT, "Sừng/kìm ≈ %.1f mm%s",
+                horn, SizeModel.longWeapon(b) ? " (dòng dài)" : ""));
         if (b.stage.isImago()) {
             Genome g = b.genome;
             line(tooltip, "Mắt " + g.eye().label + " | màu " + g.color().label

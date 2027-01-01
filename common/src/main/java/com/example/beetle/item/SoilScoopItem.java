@@ -1,6 +1,9 @@
 package com.example.beetle.item;
 
 import com.example.beetle.block.BeetleBlockEntity;
+import com.example.beetle.block.DugSoilBlock;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -27,6 +30,14 @@ public class SoilScoopItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
+        Level level = context.getLevel();
+        if (DugSoilBlock.diggable(level.getBlockState(context.getClickedPos()))) {
+            if (!level.isClientSide) {
+                DugSoilBlock.dig(level, context.getClickedPos());
+                level.playSound(null, context.getClickedPos(), SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 0.8f, 1f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         return takeOut(context, false);
     }
 

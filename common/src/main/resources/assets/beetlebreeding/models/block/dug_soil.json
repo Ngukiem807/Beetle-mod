@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/cube_bottom_top",
+ "textures": {
+  "top": "beetlebreeding:block/dug_soil",
+  "side": "minecraft:block/dirt",
+  "bottom": "minecraft:block/dirt"
+ }
+}

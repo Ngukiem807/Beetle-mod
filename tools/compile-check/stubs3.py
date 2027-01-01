@@ -14,3 +14,8 @@ add('net.minecraft.world.phys.AABB', 'public AABB inflate(double x,double y,doub
 add('net.minecraft.core.Direction', 'public static Direction from2DDataValue(int i){return null;}')
 add('net.minecraft.world.entity.Mob', 'public boolean requiresCustomPersistence(){return false;}')
 add('net.minecraft.world.level.Level', 'public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntitiesOfClass(Class<T> c,net.minecraft.world.phys.AABB b){return null;}')
+
+# ---------- Giai đoạn 4 phần 2 ----------
+add('net.minecraft.world.level.GameRules', 'public static final Key<BooleanValue> RULE_MOBGRIEFING=null;')
+add('net.minecraft.sounds.SoundEvents', 'public static final SoundEvent BOTTLE_FILL=null,AXE_STRIP=null,GRAVEL_BREAK=null;')
+add('net.minecraft.world.level.block.state.BlockBehaviour', 'public boolean canSurvive(net.minecraft.world.level.block.state.BlockState s,net.minecraft.world.level.LevelReader l,net.minecraft.core.BlockPos p){return true;}')

@@ -15,6 +15,9 @@ import com.example.beetle.item.FrassItem;
 import com.example.beetle.item.MicroscopeItem;
 import com.example.beetle.item.BeetleItem;
 import com.example.beetle.item.BeetleSpawnEggs;
+import com.example.beetle.item.CellCarverItem;
+import com.example.beetle.item.SapBottleItem;
+import net.minecraft.world.item.Items;
 import com.example.beetle.item.EncyclopediaItem;
 import com.example.beetle.item.FloralFoamItem;
 import com.example.beetle.item.InsectNetItem;
@@ -76,7 +79,7 @@ public final class BeetleContent {
     public static Supplier<Block> JAR_500, REARING_BOX, JAR_1400, JAR_3200, KINSHI_JAR, KINSHI_JAR_LARGE,
             CELL, MATING_BOX, EGG_BOX, LARGE_EGG_BOX, BARREL, MINI_CHAMBER, BREEDING_CHAMBER, LARGE_CHAMBER,
             ROTTEN_WOOD, FRUIT_TRAP, LIGHT_TRAP, RACK, HUMIDIFIER, MIXER, ARENA, SPECIMEN_FRAME, CORPSE,
-            DEAD_LOG, DEAD_CONIFER_LOG, CONIFER_ROTTEN_WOOD, FLORAL_FOAM_BLOCK;
+            DEAD_LOG, DEAD_CONIFER_LOG, CONIFER_ROTTEN_WOOD, FLORAL_FOAM_BLOCK, DUG_SOIL, TREE_SAP;
     public static Supplier<BlockEntityType<RackBlockEntity>> RACK_BE;
     public static Supplier<BlockEntityType<AutoHumidifierBlockEntity>> HUMIDIFIER_BE;
     public static Supplier<BlockEntityType<AutoMixerBlockEntity>> MIXER_BE;
@@ -99,7 +102,7 @@ public final class BeetleContent {
             WATER_SPRAYER, MANDIBLE_TIE, SOIL_SCOOP, CELL_CARVER, FLORAL_FOAM, MITE_TREATMENT, PEAT_MOSS,
             ADDITIVE_POWDER, BEETLE_JELLY, PROTEIN_JELLY, FLAKE_SOIL, SUPER_FLAKE_SOIL, FRESH_FLAKE_SOIL,
             SAWDUST, BRAN, YEAST, SOAKED_WOOD, DEBUG_CLOCK, KINSHI_BOTTLE, ARTIFICIAL_CELL,
-            BEETLE_LURE, ENCYCLOPEDIA, ETHANOL, CHITIN, FRASS, MICROSCOPE, CONIFER_SAWDUST, CONIFER_SOIL;
+            BEETLE_LURE, ENCYCLOPEDIA, ETHANOL, CHITIN, FRASS, MICROSCOPE, CONIFER_SAWDUST, CONIFER_SOIL, SAP_BOTTLE;
 
     private static final List<Supplier<Item>> ITEM_TAB = new ArrayList<>();
 
@@ -143,6 +146,11 @@ public final class BeetleContent {
                 BlockBehaviour.Properties.of().strength(1.5f).randomTicks(), CONIFER_ROTTEN_WOOD));
         FLORAL_FOAM_BLOCK = r.block("floral_foam_block",
                 () -> new FloralFoamBlock(BlockBehaviour.Properties.of().strength(0.4f).randomTicks()));
+
+        DUG_SOIL = r.block("dug_soil",
+                () -> new DugSoilBlock(BlockBehaviour.Properties.of().strength(0.5f).randomTicks()));
+        TREE_SAP = r.block("tree_sap", () -> new TreeSapBlock(BlockBehaviour.Properties.of()
+                .strength(0.2f).noOcclusion().noCollission().randomTicks()));
 
         RACK_BE = r.blockEntity("beetle_rack", RackBlockEntity::new, List.of(RACK));
         HUMIDIFIER_BE = r.blockEntity("auto_humidifier", AutoHumidifierBlockEntity::new, List.of(HUMIDIFIER));
@@ -212,8 +220,10 @@ public final class BeetleContent {
         DIGITAL_SCALE = measure(r, "digital_scale", MeasureToolItem.Kind.SCALE);
         DIGITAL_CALIPER = measure(r, "digital_caliper", MeasureToolItem.Kind.CALIPER);
         GENE_ANALYZER = measure(r, "gene_analyzer", MeasureToolItem.Kind.GENES);
+        SAP_BOTTLE = listed(r, "sap_bottle", () -> new SapBottleItem(
+                new Item.Properties().craftRemainder(Items.GLASS_BOTTLE).stacksTo(16)));
         SOIL_SCOOP = listed(r, "soil_scoop", () -> new SoilScoopItem(new Item.Properties().stacksTo(1)));
-        CELL_CARVER = listed(r, "cell_carver", () -> new Item(new Item.Properties().durability(64)));
+        CELL_CARVER = listed(r, "cell_carver", () -> new CellCarverItem(new Item.Properties().durability(64)));
         FLORAL_FOAM = listed(r, "floral_foam_block",
                 () -> new FloralFoamItem(FLORAL_FOAM_BLOCK.get(), new Item.Properties().stacksTo(16)));
         MICROSCOPE = listed(r, "microscope", () -> new MicroscopeItem(new Item.Properties().stacksTo(1)));

@@ -31,6 +31,7 @@ public final class BeetleSpawner {
     private static final int DAY_TARGET = 14, NIGHT_TARGET = 22, LARVA_TARGET = 5;
 
     public static void tick(ServerLevel level) {
+        SapFlow.tick(level);
         if (level.getGameTime() % INTERVAL != 0) return;
         if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
         for (ServerPlayer player : level.players()) {

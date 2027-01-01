@@ -46,6 +46,8 @@ public class ArenaBlockEntity extends BeetleBlockEntity {
         if (!fighting()) return;
         long t = level.getGameTime() - start;
         if (t % 25 == 0) level.playSound(null, worldPosition, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 0.6f, 1.6f);
+        if (t == BOUT_TICKS / 3) announce("Hai con khoá sừng/kìm, giằng co trên khúc gỗ...");
+        if (t == BOUT_TICKS * 2 / 3) announce("Một con bắt đầu bị đẩy lùi!");
         if (t >= BOUT_TICKS) resolve();
     }
 
@@ -54,11 +56,16 @@ public class ArenaBlockEntity extends BeetleBlockEntity {
         BeetleData win = fighters.get(winner), lose = fighters.get(1 - winner);
         win.wins++;
         lose.damage(5, "Kiệt sức sau trận đấu");
-        for (Player p : level.getEntitiesOfClass(Player.class, new AABB(worldPosition).inflate(8), x -> true)) {
-            say(p, "Sumo: " + win.species.vi + " hất " + lose.species.vi + " khỏi khúc gỗ!");
-        }
+        announce("Sumo: " + win.species.vi + " " + Sumo.technique(win, rng) + ", " + lose.species.vi
+                + " rơi khỏi khúc gỗ!");
         if (level instanceof ServerLevel server) ExperienceOrb.award(server, Vec3.atCenterOf(worldPosition), 3);
         sync(0);
+    }
+
+    private void announce(String message) {
+        for (Player p : level.getEntitiesOfClass(Player.class, new AABB(worldPosition).inflate(8), x -> true)) {
+            say(p, message);
+        }
     }
 
     @Override

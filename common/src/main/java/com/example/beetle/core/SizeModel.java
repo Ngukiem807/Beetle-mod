@@ -74,8 +74,21 @@ public final class SizeModel {
         if (b.sex != Sex.MALE || !b.species.hasWeapon()) return 1;
         double p = b.sizeMm > 0 ? percentile(b) : 0.6;
         double scale = (0.45 + 0.7 * p) * (0.9 + 0.2 * b.genome.hornScore());
+        if (longWeapon(b)) scale *= 1.25;
         if (b.deformity == Deformity.SHORT_HORN) scale *= 0.5;
         return (float) scale;
+    }
+
+    /** Đực mang gene sừng/kìm dài (và không bị cụt sừng). */
+    public static boolean longWeapon(BeetleData b) {
+        return b.sex == Sex.MALE && b.species.hasWeapon() && b.genome.hornScore() >= 0.75
+                && b.deformity != Deformity.SHORT_HORN;
+    }
+
+    /** Chiều dài sừng/kìm ước tính (mm), 0 nếu không có. */
+    public static double weaponMm(BeetleData b) {
+        if (b.sex != Sex.MALE || !b.species.hasWeapon() || b.sizeMm <= 0) return 0;
+        return Math.round(b.sizeMm * 0.32 * weaponScale(b) * 10) / 10.0;
     }
 
     private static double clamp(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }

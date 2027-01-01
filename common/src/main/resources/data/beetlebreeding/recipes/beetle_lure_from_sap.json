@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "beetlebreeding:sap_bottle"
+  },
+  {
+   "item": "minecraft:apple"
+  },
+  {
+   "item": "beetlebreeding:yeast"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:beetle_lure",
+  "count": 6
+ }
+}

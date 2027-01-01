@@ -3,6 +3,10 @@ package com.example.beetle.entity;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.Climate;
 import com.example.beetle.block.CorpseBlockEntity;
+import com.example.beetle.block.Attractors;
+import com.example.beetle.block.TreeSapBlock;
+import com.example.beetle.core.Sumo;
+import net.minecraft.core.particles.ParticleTypes;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BioTime;
 import com.example.beetle.core.BiologySimulator;
@@ -78,6 +82,8 @@ public class BeetleEntity extends PathfinderMob {
     private final Temper temper = new Temper();
     private int snapTicks, clingAge, sneakTicks;
     private Vec3 carrierPos;
+    private Vec3 flightTarget;      // đích bay cố định (nguồn mùi)
+    private int fightCooldown;
 
     private BeetleData data;        // bản gốc, chỉ có ở server
     private BeetleData clientData;  // bản đọc từ dữ liệu đồng bộ
@@ -208,6 +214,7 @@ public class BeetleEntity extends PathfinderMob {
         }
         if (level().isClientSide) return;
         temper.calm(1);
+        if (fightCooldown > 0) fightCooldown--;
         if (snapTicks > 0 && --snapTicks == 0) entityData.set(SNAPPING, false);
         setClimbing((horizontalCollision || perched) && !isFlying() && !isClinging());
         if (data == null) {
@@ -242,9 +249,10 @@ public class BeetleEntity extends PathfinderMob {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new FlightGoal(this));
         goalSelector.addGoal(2, new ApproachLureGoal(this));
-        goalSelector.addGoal(3, new PerchOnTreeGoal(this));
-        goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0));
-        goalSelector.addGoal(5, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(3, new SapFeedGoal(this));
+        goalSelector.addGoal(4, new PerchOnTreeGoal(this));
+        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 1.0));
+        goalSelector.addGoal(6, new RandomLookAroundGoal(this));
     }
 
     @Override
@@ -293,7 +301,8 @@ public class BeetleEntity extends PathfinderMob {
                 // hoạt động chủ yếu về đêm
                 if (beetle.getRandom().nextInt(beetle.level().isNight() ? 150 : 600) != 0) return false;
             }
-            to = pickTarget();
+            to = beetle.flightTarget != null ? beetle.flightTarget : pickTarget();
+            beetle.flightTarget = null;
             return to != null;
         }
 
@@ -499,6 +508,116 @@ public class BeetleEntity extends PathfinderMob {
             beetle.setNoGravity(false);
             beetle.getNavigation().stop();
             trunk = null;
+        }
+    }
+
+    // ---------- Nhựa cây và đấu vật ngoài tự nhiên ----------
+
+    private boolean canWrestle() {
+        return data != null && data.isAlive() && data.stage == Stage.ADULT && data.sex == BeetleData.Sex.MALE
+                && data.species.hasWeapon() && fightCooldown == 0 && !isClinging();
+    }
+
+    /** Hai con đực gặp nhau ở chỗ ăn thì vật nhau; con thua bị hất văng, không con nào chết. */
+    private void wrestle() {
+        if (!canWrestle()) return;
+        List<BeetleEntity> rivals = level().getEntitiesOfClass(BeetleEntity.class,
+                getBoundingBox().inflate(1.2), e -> e != this && e.canWrestle());
+        if (rivals.isEmpty()) return;
+        BeetleEntity other = rivals.get(0);
+        Random rng = new Random(random.nextLong());
+        boolean mine = Sumo.winner(data, other.data, rng) == 0;
+        BeetleEntity win = mine ? this : other, lose = mine ? other : this;
+        win.data.wins++;
+        win.entityData.set(DATA, win.data.save());
+        win.fightCooldown = lose.fightCooldown = 1200;
+        String move = Sumo.technique(win.data, rng);
+        for (Player p : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(8), x -> true)) {
+            say(p, "Trên thân cây: " + win.data.species.vi + " " + move + " " + lose.data.species.vi + "!");
+        }
+        playSound(SoundEvents.WOOD_HIT, 1f, 1.7f);
+        if (level() instanceof ServerLevel server) {
+            server.sendParticles(ParticleTypes.CRIT, getX(), getY() + 0.3, getZ(), 6, 0.2, 0.1, 0.2, 0.05);
+        }
+        lose.knockOff(win.position());
+    }
+
+    private void knockOff(Vec3 from) {
+        perched = false;
+        setNoGravity(false);
+        Vec3 away = position().subtract(from);
+        away = away.horizontalDistanceSqr() < 1.0E-4 ? new Vec3(0.3, 0, 0) : away.normalize().scale(0.35);
+        setDeltaMovement(away.x, 0.28, away.z);
+        wantsFlight = true;
+    }
+
+    /** Ngửi thấy nhựa cây (hoặc bẫy lắp ghép có mồi): bay tới, bám ăn và giành chỗ. */
+    private static final class SapFeedGoal extends Goal {
+        private final BeetleEntity beetle;
+        private BlockPos food;
+        private int timer, cooldown = 60;
+
+        SapFeedGoal(BeetleEntity beetle) {
+            this.beetle = beetle;
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        }
+
+        @Override
+        public boolean canUse() {
+            BeetleData d = beetle.data;
+            if (d == null || !d.isAlive() || d.stage != Stage.ADULT || beetle.isClinging()) return false;
+            if (cooldown-- > 0) return false;
+            cooldown = 100 + beetle.getRandom().nextInt(100);
+            food = Attractors.nearest(beetle.level(), beetle.blockPosition(), 10);
+            if (food == null) return false;
+            Vec3 center = new Vec3(food.getX() + 0.5, food.getY() + 0.2, food.getZ() + 0.5);
+            if (beetle.position().distanceToSqr(center) > 2.5) { // còn xa thì bay tới trước
+                beetle.flightTarget = center;
+                beetle.wantsFlight = true;
+                cooldown = 10;
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void start() {
+            timer = 0;
+            beetle.perched = true;
+            beetle.setNoGravity(true);
+            beetle.getNavigation().stop();
+            BlockState s = beetle.level().getBlockState(food);
+            if (s.getBlock() instanceof TreeSapBlock) { // quay đầu vào thân cây
+                float yaw = s.getValue(TreeSapBlock.FACING).getOpposite().toYRot();
+                beetle.setYRot(yaw);
+                beetle.yBodyRot = yaw;
+            }
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return timer < 600 && !beetle.isClinging() && !beetle.wantsFlight
+                    && Attractors.attracts(beetle.level(), food);
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() { return true; }
+
+        @Override
+        public void tick() {
+            timer++;
+            beetle.setDeltaMovement(Vec3.ZERO);
+            if (timer % 20 == 0) beetle.wrestle();
+            if (timer % 100 == 0 && beetle.data != null) {
+                beetle.data.jellyDays = Math.min(7, beetle.data.jellyDays + 0.5);
+            }
+        }
+
+        @Override
+        public void stop() {
+            beetle.perched = false;
+            beetle.setNoGravity(false);
+            cooldown = 600;
         }
     }
 

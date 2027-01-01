@@ -16,8 +16,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: |
-          javac -encoding utf-8 -d out test/stubs/net/minecraft/nbt/CompoundTag.java common/src/main/java/com/example/beetle/core/*.java test/java/SimTest.java
+          javac -encoding utf-8 -d out test/stubs/net/minecraft/nbt/CompoundTag.java common/src/main/java/com/example/beetle/core/*.java test/java/SimTest.java test/java/Gd4Test.java
           java -cp out SimTest
+          java -cp out Gd4Test
 
   build:
     runs-on: ubuntu-latest

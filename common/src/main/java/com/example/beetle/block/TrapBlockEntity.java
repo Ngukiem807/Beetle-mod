@@ -73,6 +73,7 @@ public class TrapBlockEntity extends BeetleBlockEntity {
     private double chance(boolean night) {
         double c = lightTrap ? 0.045 : night ? 0.035 : 0.008;
         if (level.isRainingAt(worldPosition.above())) c *= 0.3;
+        if (Attractors.nearest(level, worldPosition, 5) != null) c *= 1.5;
         return treeNearby() ? c : c * 0.2;
     }
 

@@ -59,5 +59,8 @@
  "item.beetlebreeding.conifer_sawdust": "Conifer Sawdust",
  "item.beetlebreeding.ethanol": "Ethanol",
  "item.beetlebreeding.frass": "Frass",
- "item.beetlebreeding.microscope": "Microscope"
+ "item.beetlebreeding.microscope": "Microscope",
+ "block.beetlebreeding.dug_soil": "Dug Soil",
+ "block.beetlebreeding.tree_sap": "Tree Sap",
+ "item.beetlebreeding.sap_bottle": "Sap Bottle"
 }

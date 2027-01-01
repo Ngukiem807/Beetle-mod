@@ -43,6 +43,7 @@ public class BeetleFabricClient implements ClientModInitializer {
                 BeetleContent.CELL.get(), BeetleContent.MATING_BOX.get(), BeetleContent.EGG_BOX.get(),
                 BeetleContent.LARGE_EGG_BOX.get(), BeetleContent.MINI_CHAMBER.get(),
                 BeetleContent.BREEDING_CHAMBER.get(), BeetleContent.LARGE_CHAMBER.get(),
-                BeetleContent.FRUIT_TRAP.get(), BeetleContent.LIGHT_TRAP.get(), BeetleContent.SPECIMEN_FRAME.get());
+                BeetleContent.FRUIT_TRAP.get(), BeetleContent.LIGHT_TRAP.get(), BeetleContent.SPECIMEN_FRAME.get(),
+                BeetleContent.TREE_SAP.get());
     }
 }

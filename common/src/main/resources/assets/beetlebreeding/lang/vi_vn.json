@@ -59,5 +59,8 @@
  "item.beetlebreeding.conifer_sawdust": "Mùn cưa gỗ thông",
  "item.beetlebreeding.ethanol": "Cồn ngâm tiêu bản",
  "item.beetlebreeding.frass": "Phân ấu trùng",
- "item.beetlebreeding.microscope": "Kính hiển vi"
+ "item.beetlebreeding.microscope": "Kính hiển vi",
+ "block.beetlebreeding.dug_soil": "Đất đã đào",
+ "block.beetlebreeding.tree_sap": "Nhựa cây",
+ "item.beetlebreeding.sap_bottle": "Chai nhựa cây"
 }
