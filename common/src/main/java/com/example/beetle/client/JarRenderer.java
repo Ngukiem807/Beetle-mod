@@ -122,9 +122,15 @@ final class JarRenderer {
             pose.translate(0, scale * 0.3f, 0);
             pose.mulPose(Axis.ZP.rotationDegrees(180));
         }
-        pose.scale(scale, scale, scale);
-        model.render(pose, buffers, light, overlay,
-                new BeetleRig.Anim(time, moving ? 1 : 0, 0, 0, !b.isAlive(), false), variant, look);
+        float molt = MoltAnimation.progress(b);
+        if (molt >= 0) {
+            MoltAnimation.render(pose, buffers, b, molt, scale, time, light, overlay);
+        } else {
+            MoltAnimation.twitch(pose, b, time);
+            pose.scale(scale, scale, scale);
+            model.render(pose, buffers, light, overlay,
+                    new BeetleRig.Anim(time, moving ? 1 : 0, 0, 0, !b.isAlive(), false), variant, look);
+        }
         pose.popPose();
     }
 

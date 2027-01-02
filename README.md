@@ -1,5 +1,9 @@
 # Beetle Breeding – Forge + Fabric, Minecraft 1.20.1
 
+## Mới nhất (Giai đoạn 4, phần 3)
+Hũ đại 5000 ml, bẫy 3x3x3, điện và dây âm tường, máy nghiền, hộp ngâm cồn, bọ đột biến, hoạt ảnh lột xác, giáp và vũ khí từ bọ.
+Cách dùng từng món: Sổ tay bách khoa → tab **Vật phẩm**. Chi tiết và kế hoạch Giai đoạn 5: `GHI-CHU-GD4.md`.
+
 ## Lấy file jar (làm được trên điện thoại)
 1. Tạo repo trên github.com, chọn Add file → Upload files, tải lên nguyên file zip mã nguồn (CI tự giải nén; xoá zip bản cũ nếu còn).
 2. Add file → Create new file, đặt tên `.github/workflows/build.yml`, dán nội dung file `build.yml`, Commit.

@@ -46,10 +46,10 @@ public final class BiologySimulator {
             b.kill("Bị luộc chín trong mùn chưa nguội");
             return;
         }
-        if (temp > 30) {
+        if (temp > 30 && b.mutation != Mutation.EMBER) {
             b.damage((temp - 30) * 4 * days, "Sốc nhiệt");
             if (b.stage.isFeedingLarva()) b.weight *= Math.pow(0.99, days);
-        } else if (temp < 10) {
+        } else if (temp < 10 && b.mutation != Mutation.FROST) {
             b.damage((10 - temp) * days, "Nhiễm lạnh");
         } else if (temp >= b.species.tempLo && temp <= b.species.tempHi) {
             b.health = Math.min(100, b.health + days);
@@ -134,6 +134,8 @@ public final class BiologySimulator {
         if (env.quality() > 1) max *= 1 + 0.4 * (env.quality() - 1); // Super Flake: +6% cân
         // Hũ chật: còi cọc
         if (b.stage == Stage.L3 && jarTooSmall(env, s)) max *= 0.6 + 0.4 * env.jarMl() / s.minJarMl;
+        // hũ đại 5 lít cho loài khổng lồ thêm 4% cân nặng
+        if (b.stage == Stage.L3 && env.jarMl() >= 5000 && s.minJarMl >= 3200) max *= 1.04;
 
         double cap, baseRate, duration;
         switch (b.stage) {

@@ -1,0 +1,28 @@
+{
+ "variants": {
+  "look=0,waterlogged=false": {
+   "model": "beetlebreeding:block/fuel_generator"
+  },
+  "look=0,waterlogged=true": {
+   "model": "beetlebreeding:block/fuel_generator"
+  },
+  "look=1,waterlogged=false": {
+   "model": "beetlebreeding:block/fuel_generator_on"
+  },
+  "look=1,waterlogged=true": {
+   "model": "beetlebreeding:block/fuel_generator_on"
+  },
+  "look=2,waterlogged=false": {
+   "model": "beetlebreeding:block/fuel_generator"
+  },
+  "look=2,waterlogged=true": {
+   "model": "beetlebreeding:block/fuel_generator"
+  },
+  "look=3,waterlogged=false": {
+   "model": "beetlebreeding:block/fuel_generator"
+  },
+  "look=3,waterlogged=true": {
+   "model": "beetlebreeding:block/fuel_generator"
+  }
+ }
+}

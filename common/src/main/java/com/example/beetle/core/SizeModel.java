@@ -75,6 +75,7 @@ public final class SizeModel {
         double p = b.sizeMm > 0 ? percentile(b) : 0.6;
         double scale = (0.45 + 0.7 * p) * (0.9 + 0.2 * b.genome.hornScore());
         if (longWeapon(b)) scale *= 1.25;
+        if (giantWeapon(b)) scale = Math.min(1.95, scale * 1.35);
         if (b.deformity == Deformity.SHORT_HORN) scale *= 0.5;
         return (float) scale;
     }
@@ -83,6 +84,11 @@ public final class SizeModel {
     public static boolean longWeapon(BeetleData b) {
         return b.sex == Sex.MALE && b.species.hasWeapon() && b.genome.hornScore() >= 0.75
                 && b.deformity != Deformity.SHORT_HORN;
+    }
+
+    /** Sừng/kìm khổng lồ: đực cỡ lớn (top 20%) mang gene dài. */
+    public static boolean giantWeapon(BeetleData b) {
+        return longWeapon(b) && b.sizeMm > 0 && percentile(b) >= 0.8;
     }
 
     /** Chiều dài sừng/kìm ước tính (mm), 0 nếu không có. */

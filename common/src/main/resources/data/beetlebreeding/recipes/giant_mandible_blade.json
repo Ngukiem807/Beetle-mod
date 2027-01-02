@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "M M",
+  " S "
+ ],
+ "key": {
+  "M": {
+   "item": "beetlebreeding:giant_beetle_mandible"
+  },
+  "S": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:giant_mandible_blade",
+  "count": 1
+ }
+}

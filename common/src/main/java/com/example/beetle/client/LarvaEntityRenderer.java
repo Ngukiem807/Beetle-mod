@@ -47,10 +47,15 @@ public class LarvaEntityRenderer extends EntityRenderer<LarvaEntity> {
             pose.pushPose();
             if (burrowed) pose.translate(0, -length * 0.16f + (float) Math.sin(time * 0.08) * 0.01f, 0);
             pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot)));
-            pose.scale(scale, scale, scale);
-            rig.render(pose, buffers, light,
-                    OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(entity.hurtTime > 0)),
-                    new BeetleRig.Anim(time, burrowed ? 1 : walk, 0, 0, entity.isDeadOrDying(), false), variant);
+            float molt = MoltAnimation.progress(b, entity.daysSinceSync());
+            if (molt >= 0 && b.stage.isFeedingLarva()) {
+                MoltAnimation.render(pose, buffers, b, molt, scale, time, light, OverlayTexture.NO_OVERLAY);
+            } else {
+                pose.scale(scale, scale, scale);
+                rig.render(pose, buffers, light,
+                        OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(entity.hurtTime > 0)),
+                        new BeetleRig.Anim(time, burrowed ? 1 : walk, 0, 0, entity.isDeadOrDying(), false), variant);
+            }
             pose.popPose();
         }
         super.render(entity, yaw, partialTick, pose, buffers, light);

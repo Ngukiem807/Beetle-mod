@@ -44,6 +44,8 @@ public class PupalCellBlockEntity extends BeetleContainerBlockEntity {
     @Override
     public boolean useItem(ItemStack stack, Player player) {
         if (stack.is(BeetleContent.FLORAL_FOAM.get())) {
+            say(player, "Cắt nhỏ mút trước: dùng dao khoét lên khối mút đã đặt, máy nghiền hoặc máy cắt đá.");
+        } else if (stack.is(BeetleContent.FOAM_PIECE.get())) {
             if (vessel.carve >= 0) { say(player, "Khay đã có mút."); return true; }
             vessel.carve = 0;
             vessel.humidity = 0;
@@ -59,7 +61,7 @@ public class PupalCellBlockEntity extends BeetleContainerBlockEntity {
             say(player, vessel.carve == Vessel.CARVED ? "Khoét xong. Cấp ẩm rồi đặt nhộng vào."
                     : "Đã khoét " + vessel.carve + "/" + Vessel.CARVED + ".");
         } else if (vessel.carve < 0 && !stack.is(BeetleContent.DEBUG_CLOCK.get())) {
-            say(player, "Khay trống: đặt khối mút xốp lên trước.");
+            say(player, "Khay trống: đặt cục mút nhỏ lên trước.");
             return true;
         } else {
             return super.useItem(stack, player);

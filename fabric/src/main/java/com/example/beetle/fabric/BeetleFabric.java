@@ -8,6 +8,10 @@ import com.example.beetle.world.BeetleSpawner;
 import com.example.beetle.world.TreeAging;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import com.example.beetle.item.BeetleSpawnEggs;
+import com.example.beetle.net.Notify;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.FriendlyByteBuf;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -53,6 +57,11 @@ public class BeetleFabric implements ModInitializer, BeetleContent.Registrar {
     @Override
     public void onInitialize() {
         BeetleContent.register(this, BreedingChamberBlockEntity::new);
+        Notify.sender = (player, notice) -> {
+            FriendlyByteBuf buf = PacketByteBufs.create();
+            notice.write(buf);
+            ServerPlayNetworking.send(player, id("gui"), buf);
+        };
 
         BiomeModifications.addFeature(
                 BiomeSelectors.tag(BiomeTags.IS_FOREST).or(BiomeSelectors.tag(BiomeTags.IS_JUNGLE)),

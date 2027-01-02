@@ -1,5 +1,6 @@
 package com.example.beetle.client;
 
+import com.example.beetle.core.Mutation;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.Deformity;
 import com.example.beetle.core.Genome;
@@ -95,7 +96,8 @@ public final class BeetleRig {
         if (length < 0) {
             float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
             for (Part part : parts) {
-                if (part.group.equals("leg") || part.group.equals("wing") || part.group.equals("eye")) continue;
+                if (part.group.equals("leg") || part.group.equals("wing") || part.group.equals("eye")
+                        || part.group.equals("ant")) continue;
                 for (float[] box : part.boxes) {
                     lo = Math.min(lo, box[2]);
                     hi = Math.max(hi, box[5]);
@@ -121,6 +123,110 @@ public final class BeetleRig {
                 draw(pose, buffers, part, skin, anim, look, light, overlay, -18, 0);
             }
         }
+        if (look.mutation() != Mutation.NONE && !variant.equals("pupa") && !variant.equals("teneral")) {
+            decorate(pose, buffers, look.mutation(), anim.time(), light, overlay);
+        }
+    }
+
+    private float[] bounds; // x0, x1, đỉnh lưng, z đuôi, z đầu ngực
+
+    private float[] bounds() {
+        if (bounds == null) {
+            float[] b = {9, -9, -9, 9, -9};
+            for (Part part : parts) {
+                if (!part.group.equals("ely") && !part.group.equals("body")) continue;
+                for (float[] box : part.boxes) {
+                    b[0] = Math.min(b[0], box[0]);
+                    b[1] = Math.max(b[1], box[3]);
+                    if (part.group.equals("ely")) b[2] = Math.max(b[2], box[4]);
+                    b[3] = Math.min(b[3], box[2]);
+                    b[4] = Math.max(b[4], box[5]);
+                }
+            }
+            bounds = b[2] > -9 ? b : new float[]{-0.2f, 0.2f, 0.25f, -0.3f, 0.2f};
+        }
+        return bounds;
+    }
+
+    private static final ResourceLocation[] MUTANT_SKINS = new ResourceLocation[Mutation.values().length];
+
+    private static ResourceLocation mutantSkin(Mutation m) {
+        int i = m.ordinal();
+        if (MUTANT_SKINS[i] == null) {
+            MUTANT_SKINS[i] = new ResourceLocation(BeetleContent.ID,
+                    "textures/item/mutant/" + m.name().toLowerCase(java.util.Locale.ROOT) + ".png");
+        }
+        return MUTANT_SKINS[i];
+    }
+
+    /** Phụ kiện riêng của từng dòng đột biến: giáp, lõi điện, gai băng, tinh thể, vương miện... */
+    private void decorate(PoseStack pose, MultiBufferSource buffers, Mutation m, float t, int light, int overlay) {
+        float[] b = bounds();
+        float x0 = b[0], x1 = b[1], y = b[2], z0 = b[3], w = x1 - x0, cx = (x0 + x1) / 2;
+        float len = (b[4] - z0) * 0.72f; // phần lưng, không tính đầu
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(mutantSkin(m)));
+        int glow = m.glow ? 0xF000F0 : light;
+        Matrix4f mat = pose.last().pose();
+        Matrix3f normal = pose.last().normal();
+        switch (m) {
+            case IRON -> {
+                for (float side : new float[]{x0 + 0.005f, x1 - 0.035f}) {
+                    cube(out, mat, normal, side, y - 0.03f, z0 + 0.04f, 0.03f, 0.045f, len * 0.8f, 0.8f, glow, overlay);
+                }
+                for (int k = 0; k < 4; k++) {
+                    cube(out, mat, normal, cx - 0.09f + (k % 2) * 0.15f, y, z0 + 0.08f + (k / 2) * len * 0.45f,
+                            0.03f, 0.025f, 0.03f, 1f, glow, overlay);
+                }
+                cube(out, mat, normal, cx - w * 0.28f, y + 0.005f, z0 + len * 0.86f, w * 0.56f, 0.03f, 0.07f, 0.9f, glow, overlay);
+            }
+            case ENERGY -> {
+                for (int k = 0; k < 3; k++) {
+                    float s = 0.045f + 0.02f * (float) Math.sin(t * 0.3f + k * 2);
+                    cube(out, mat, normal, cx - s / 2, y, z0 + len * (0.18f + 0.3f * k), s, s, s, 1f, glow, overlay);
+                }
+                for (float side : new float[]{x0 + 0.02f, x1 - 0.04f}) {
+                    cube(out, mat, normal, side, y, z0 + len * 0.95f, 0.02f, 0.1f + 0.02f * (float) Math.sin(t * 0.8f), 0.02f,
+                            1f, glow, overlay);
+                }
+            }
+            case EMBER -> {
+                for (int k = 0; k < 5; k++) {
+                    float h = 0.025f + 0.04f * Math.abs((float) Math.sin(t * 0.25f + k * 1.7f));
+                    cube(out, mat, normal, x0 + w * (0.15f + 0.17f * k), y - 0.005f, z0 + len * ((k * 37 % 10) / 11f),
+                            0.035f, h, 0.035f, 1f, glow, overlay);
+                }
+            }
+            case FROST, CRYSTAL -> {
+                int n = m == Mutation.FROST ? 5 : 4;
+                for (int k = 0; k < n; k++) {
+                    float h = 0.06f + 0.035f * ((k * 3) % 4);
+                    float px = x0 + w * (k % 2 == 0 ? 0.22f : 0.66f), pz = z0 + len * (k + 0.5f) / (n + 0.5f);
+                    cube(out, mat, normal, px, y - 0.01f, pz, 0.05f, h * 0.6f, 0.05f, 0.85f, glow, overlay);
+                    cube(out, mat, normal, px + 0.012f, y + h * 0.55f, pz + 0.012f, 0.026f, h * 0.55f, 0.026f, 1f, glow, overlay);
+                }
+            }
+            case GOLDEN -> {
+                float cz = z0 + len * 0.9f;
+                cube(out, mat, normal, cx - 0.08f, y, cz, 0.16f, 0.03f, 0.05f, 0.85f, glow, overlay);
+                for (int k = 0; k < 3; k++) {
+                    cube(out, mat, normal, cx - 0.08f + 0.065f * k, y + 0.03f, cz + 0.01f, 0.03f,
+                            k == 1 ? 0.07f : 0.045f, 0.03f, 1f, glow, overlay);
+                }
+            }
+            case PHANTOM -> {
+                for (int k = 0; k < 3; k++) {
+                    double a = t * 0.08 + k * 2.094;
+                    cube(out, mat, normal, cx + (float) Math.cos(a) * w * 0.75f, y + 0.04f + 0.03f * (float) Math.sin(a * 2),
+                            z0 + len * 0.5f + (float) Math.sin(a) * len * 0.6f, 0.035f, 0.035f, 0.035f, 0.9f, 0xF000F0, overlay);
+                }
+            }
+            case NONE -> { }
+        }
+    }
+
+    private static void cube(VertexConsumer out, Matrix4f m, Matrix3f n, float x, float y, float z,
+                             float sx, float sy, float sz, float shade, int light, int overlay) {
+        box(out, m, n, new float[]{x, y, z, x + sx, y + sy, z + sz, 0, 0}, shade, shade, shade, light, overlay);
     }
 
     private void draw(PoseStack pose, MultiBufferSource buffers, Part part, ResourceLocation[] skin, Anim anim,
@@ -133,16 +239,23 @@ public final class BeetleRig {
         ry(pose, forkY);
         deform(pose, part, look);
         pose.translate(-part.px, -part.py, -part.pz);
+        Mutation mutation = look.mutation();
         for (float[] box : part.boxes) {
+            int layer = (int) box[6];
+            // Iron/Golden/Crystal/Phantom phủ toàn thân; các dòng khác phủ lưng và ngực
+            boolean coated = !eye && mutation != Mutation.NONE && skin.length > 1 && (layer == 0 || mutation == Mutation.IRON
+                    || mutation == Mutation.GOLDEN || mutation == Mutation.CRYSTAL || mutation == Mutation.PHANTOM);
+            int boxLight = coated && mutation.glow && layer == 0 ? 0xF000F0 : light;
             VertexConsumer out = buffers.getBuffer(
-                    RenderType.entityCutoutNoCull(eye ? WHITE : skin[(int) box[6]]));
+                    RenderType.entityCutoutNoCull(eye ? WHITE : coated ? mutantSkin(mutation) : skin[layer]));
             float shade = anim.dead() ? 0.6f
                     : anim.metallic() ? 0.86f + 0.14f * (float) Math.sin(anim.time() * 0.07 + box[2] * 9 + box[0] * 5)
                     : 1f;
             float r = eye ? look.eye().r : look.r(), g = eye ? look.eye().g : look.g(),
                     b = eye ? look.eye().b : look.b();
+            if (coated) r = g = b = 1;
             box(out, pose.last().pose(), pose.last().normal(), box,
-                    Math.min(1, shade * r), Math.min(1, shade * g), Math.min(1, shade * b), light, overlay);
+                    Math.min(1, shade * r), Math.min(1, shade * g), Math.min(1, shade * b), boxLight, overlay);
         }
         pose.popPose();
     }
@@ -244,6 +357,12 @@ public final class BeetleRig {
                     if (i == 0) pose.translate(0, (float) Math.abs(Math.sin(t * 0.45)) * -0.03f * a.walk(), 0);
                     float s = 1 + 0.05f * wave * a.walk();
                     pose.scale(s, s, s);
+                }
+            }
+            case "ant" -> { // râu ve vẩy đánh hơi
+                if (!a.dead()) {
+                    ry(pose, (float) (Math.sin(t * 0.17 + i * 2.1) * 9));
+                    rx(pose, (float) (Math.sin(t * 0.23 + i) * 6));
                 }
             }
             default -> { }

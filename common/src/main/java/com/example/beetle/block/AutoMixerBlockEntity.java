@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import com.example.beetle.power.PowerSink;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.Fermentation;
 import com.example.beetle.core.Vessel;
@@ -25,7 +26,7 @@ import java.util.Locale;
  * Máy trộn mùn tự động: ô 0 mùn cưa, 1 cám, 2 men, 3 bột dinh dưỡng, 4 thành phẩm (phễu đưa vào/ra được).
  * Có nguồn nước kề bên thì tự lấy nước. Tự thay mùn cho hũ trên kệ/tủ gần đó khi thức ăn còn dưới 30%.
  */
-public class AutoMixerBlockEntity extends BeetleBlockEntity implements Container {
+public class AutoMixerBlockEntity extends BeetleBlockEntity implements Container, PowerSink {
     private static final int SAWDUST = 0, BRAN = 1, YEAST = 2, ADDITIVE = 3, OUTPUT = 4;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(5, ItemStack.EMPTY);
@@ -33,6 +34,14 @@ public class AutoMixerBlockEntity extends BeetleBlockEntity implements Container
     private int water; // số mẻ nước còn trong bồn
     private boolean conifer, enriched;
     private long last = -1;
+    private int energy; // có điện thì ủ nhanh gấp đôi
+
+    @Override
+    public int receivePower(int amount, boolean simulate) {
+        int taken = Math.max(0, Math.min(amount, 1000 - energy));
+        if (!simulate) energy += taken;
+        return taken;
+    }
 
     public AutoMixerBlockEntity(BlockPos pos, BlockState state) {
         super(BeetleContent.MIXER_BE.get(), pos, state);
@@ -93,7 +102,12 @@ public class AutoMixerBlockEntity extends BeetleBlockEntity implements Container
         long now = level.getGameTime();
         if (now % 100 != 0) return;
         if (last < 0) last = now;
-        work(Math.min(30, (now - last) / TICKS_PER_BIO_DAY));
+        double days = Math.min(30, (now - last) / TICKS_PER_BIO_DAY);
+        if (energy >= 100 && progress >= 0) {
+            energy -= 100;
+            days *= 2;
+        }
+        work(days);
         last = now;
         serveNeighbours();
         sync(progress >= 0 ? 1 : 0);

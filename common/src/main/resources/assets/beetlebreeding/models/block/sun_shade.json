@@ -1,0 +1,203 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "s": "beetlebreeding:block/shade_cloth",
+  "w": "beetlebreeding:block/trap_wood",
+  "particle": "beetlebreeding:block/shade_cloth"
+ },
+ "elements": [
+  {
+   "from": [
+    0.5,
+    14,
+    0
+   ],
+   "to": [
+    3.5,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#s"
+    },
+    "down": {
+     "texture": "#s"
+    },
+    "north": {
+     "texture": "#s"
+    },
+    "south": {
+     "texture": "#s"
+    },
+    "east": {
+     "texture": "#s"
+    },
+    "west": {
+     "texture": "#s"
+    }
+   }
+  },
+  {
+   "from": [
+    4.5,
+    14,
+    0
+   ],
+   "to": [
+    7.5,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#s"
+    },
+    "down": {
+     "texture": "#s"
+    },
+    "north": {
+     "texture": "#s"
+    },
+    "south": {
+     "texture": "#s"
+    },
+    "east": {
+     "texture": "#s"
+    },
+    "west": {
+     "texture": "#s"
+    }
+   }
+  },
+  {
+   "from": [
+    8.5,
+    14,
+    0
+   ],
+   "to": [
+    11.5,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#s"
+    },
+    "down": {
+     "texture": "#s"
+    },
+    "north": {
+     "texture": "#s"
+    },
+    "south": {
+     "texture": "#s"
+    },
+    "east": {
+     "texture": "#s"
+    },
+    "west": {
+     "texture": "#s"
+    }
+   }
+  },
+  {
+   "from": [
+    12.5,
+    14,
+    0
+   ],
+   "to": [
+    15.5,
+    15,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#s"
+    },
+    "down": {
+     "texture": "#s"
+    },
+    "north": {
+     "texture": "#s"
+    },
+    "south": {
+     "texture": "#s"
+    },
+    "east": {
+     "texture": "#s"
+    },
+    "west": {
+     "texture": "#s"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    13,
+    2
+   ],
+   "to": [
+    16,
+    14,
+    3
+   ],
+   "faces": {
+    "up": {
+     "texture": "#w"
+    },
+    "down": {
+     "texture": "#w"
+    },
+    "north": {
+     "texture": "#w"
+    },
+    "south": {
+     "texture": "#w"
+    },
+    "east": {
+     "texture": "#w"
+    },
+    "west": {
+     "texture": "#w"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    13,
+    13
+   ],
+   "to": [
+    16,
+    14,
+    14
+   ],
+   "faces": {
+    "up": {
+     "texture": "#w"
+    },
+    "down": {
+     "texture": "#w"
+    },
+    "north": {
+     "texture": "#w"
+    },
+    "south": {
+     "texture": "#w"
+    },
+    "east": {
+     "texture": "#w"
+    },
+    "west": {
+     "texture": "#w"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "IFI",
+  "S S",
+  "SSS"
+ ],
+ "key": {
+  "I": {
+   "item": "minecraft:iron_ingot"
+  },
+  "F": {
+   "item": "minecraft:flint"
+  },
+  "S": {
+   "item": "minecraft:cobblestone"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:material_crusher",
+  "count": 1
+ }
+}

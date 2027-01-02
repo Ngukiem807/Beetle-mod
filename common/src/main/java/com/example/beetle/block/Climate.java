@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import net.minecraft.world.level.block.CampfireBlock;
 import com.example.beetle.core.Habitat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -80,6 +81,7 @@ public final class Climate {
             };
         }
         if (level.isRainingAt(pos.above())) rh += 20;
+        if (sunExposed(level, pos)) rh -= 10; // nắng làm khô
         boolean water = false, foam = false;
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
             BlockState s = level.getBlockState(p);
@@ -100,20 +102,51 @@ public final class Climate {
         return temperature(level, pos, false);
     }
 
+    /** Nắng chiếu thẳng: ban ngày, trời quang, thấy trời và không có màn chắn phía trên. */
+    public static boolean sunExposed(Level level, BlockPos pos) {
+        if (!level.isDay() || level.isRaining() || !level.canSeeSky(pos.above())) return false;
+        for (int i = 1; i <= 8; i++) {
+            if (level.getBlockState(pos.above(i)).getBlock() instanceof SunShadeBlock) return false;
+        }
+        return true;
+    }
+
+    /** Sức toả nhiệt (dương) hoặc toả lạnh (âm) của một khối ở sát bên. */
+    private static double heatOf(BlockState s) {
+        if (s.getFluidState().is(FluidTags.LAVA)) return 8;
+        if (s.is(Blocks.FIRE)) return 6;
+        if (s.getBlock() instanceof CampfireBlock) return s.getValue(CampfireBlock.LIT) ? 5.5 : 0;
+        if (s.getBlock() instanceof AbstractFurnaceBlock) return s.getValue(AbstractFurnaceBlock.LIT) ? 5.5 : 0;
+        if (s.is(Blocks.MAGMA_BLOCK)) return 4;
+        if (s.is(Blocks.GLOWSTONE) || s.is(Blocks.SHROOMLIGHT)) return 1.5;
+        if (s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH)) return 0.6;
+        if (s.is(Blocks.BLUE_ICE)) return -9;
+        if (s.is(Blocks.PACKED_ICE)) return -7;
+        if (s.is(Blocks.ICE)) return -6;
+        if (s.is(Blocks.SNOW_BLOCK)) return -5;
+        return s.is(Blocks.SNOW) ? -1 : 0;
+    }
+
+    /** Nhiệt lan từ các khối trong bán kính 3, càng xa càng yếu; cộng thêm nắng chiếu. */
     private static double temperature(Level level, BlockPos pos, boolean chambers) {
-        double t = 10 + 15 * level.getBiome(pos).value().getBaseTemperature();
-        int heat = 0, cold = 0;
-        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 1, 2))) {
+        double base = 10 + 15 * level.getBiome(pos).value().getBaseTemperature();
+        double heat = 0, cold = 0;
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-3, -2, -3), pos.offset(3, 2, 3))) {
             BlockState s = level.getBlockState(p);
-            if (chambers && s.getBlock() instanceof IncubatorBlock && s.getValue(BeetleBlock.LOOK) == 1
+            int dx = Math.abs(p.getX() - pos.getX()), dy = Math.abs(p.getY() - pos.getY()),
+                    dz = Math.abs(p.getZ() - pos.getZ());
+            if (chambers && dx <= 2 && dy <= 1 && dz <= 2 && s.getBlock() instanceof IncubatorBlock
+                    && s.getValue(BeetleBlock.LOOK) == 1
                     && level.getBlockEntity(p) instanceof BreedingChamberBlockEntity chamber) {
                 return chamber.setTemp();
             }
-            if (s.getBlock() instanceof AbstractFurnaceBlock && s.getValue(AbstractFurnaceBlock.LIT)) heat++;
-            else if (s.is(Blocks.ICE) || s.is(Blocks.PACKED_ICE) || s.is(Blocks.SNOW_BLOCK)) cold++;
+            double source = heatOf(s) * (1 - Math.max(dx, Math.max(dy, dz)) / 4.0);
+            if (source > 0) heat += source;
+            else cold -= source;
         }
-        t += Math.min(heat, 3) * 4;
-        if (cold > 0 && t > 22) t = Math.max(22, t - cold * 5);
+        double t = base + Math.min(heat, 14);
+        if (sunExposed(level, pos)) t += base > 28 ? 6 : 4;
+        if (cold > 0 && t > 22) t = Math.max(22, t - cold);
         return t;
     }
 }

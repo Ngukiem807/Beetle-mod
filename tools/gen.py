@@ -2,6 +2,7 @@
 """Sinh Species.java, rig 3D, icon item và ảnh xem trước từ species.txt. Chạy: python3 tools/gen.py"""
 import json, math, random, shutil, pathlib, sys
 from PIL import Image, ImageDraw, ImageFont
+import detail
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "common/src/main/resources/assets/beetlebreeding"
@@ -189,7 +190,7 @@ def load_model(name):
 
 def elements(boxes):
     out = []
-    for x0,y0,z0,x1,y1,z1,t in boxes:
+    for x0,y0,z0,x1,y1,z1,t,*_ in boxes:
         dx, dy, dz = (round(min(16, v), 2) for v in (x1-x0, y1-y0, z1-z0))
         sizes = dict(north=(dx,dy), south=(dx,dy), east=(dz,dy), west=(dz,dy), up=(dx,dz), down=(dx,dz))
         out.append({"from": [x0,y0,z0], "to": [x1,y1,z1],
@@ -256,11 +257,22 @@ def rig_parts(boxes, keys, stag, wings=True):
     def part(g, i, pivot): return parts.setdefault((g, i), {"g": g, "i": i, "pv": pivot, "b": []})
     top = 4
     for bx in boxes:
-        x0,y0,z0,x1,y1,z1,t = bx
+        x0,y0,z0,x1,y1,z1,t = bx[:7]
+        tag = bx[7] if len(bx) > 7 else None
         k = keys.index(t)
         cx = (x0+x1)/2
         side = 0 if cx > 8 else 1
-        if y1 <= 2.01 and (x1 <= 5.01 or x0 >= 10.99) and z0 >= 5:
+        if tag == "ant":
+            part("ant", side, pv(8+(-1.6 if cx < 8 else 1.6), 3.2, 3))["b"].append(to_rig(bx, k))
+        elif tag == "horn":
+            part("horn", 0, pv(8, 3.5, 4.5))["b"].append(to_rig(bx, k))
+        elif tag == "mand":
+            part("mand", side, pv(8+(-2 if cx < 8 else 2), (y0+y1)/2, 2.5))["b"].append(to_rig(bx, k))
+        elif tag == "ely":
+            part("ely", side, pv(8, 4.5, 8))["b"].append(to_rig(bx, k))
+        elif tag == "body":
+            part("body", 0, pv(8, 0, 8))["b"].append(to_rig(bx, k))
+        elif y1 <= 2.01 and (x1 <= 5.01 or x0 >= 10.99) and z0 >= 5:
             i = int(round((z0-5.5)/3))*2 + side
             part("leg", i, pv(x1 if cx < 8 else x0, 1.5, z0+.5))["b"].append(to_rig(bx, k))
         elif stag and z1 <= 3.5 and abs(cx-8) > .5:
@@ -295,7 +307,7 @@ def iso(boxes, texs, W, Hh):
     ox, oy = W/2 - (lx+hx)/2*s, Hh/2 - (ly+hy)/2*s
     cells = []
     def steps(n): return [(i, min(n, i+1)) for i in range(int(math.ceil(n - 1e-6)))]
-    for x0,y0,z0,x1,y1,z1,t in boxes:
+    for x0,y0,z0,x1,y1,z1,t,*_ in boxes:
         px = texs[t].load()
         for du, dv, shade, pt in ((x1-x0, z1-z0, 1.12, lambda u, v: (x0+u, y1, z0+v)),
                                   (x1-x0, y1-y0, .85, lambda u, v: (x0+u, y1-v, z0)),
@@ -354,12 +366,15 @@ def main():
             if sid in ORIG:
                 d, boxes, tex = load_model(name)
                 boxes = [b[:6] + [b[6]] for b in boxes]
-                shutil.copy(BASE/"models"/f"{name}.json", modeldir)
                 _, pboxes, _ = load_model(f"pupa_{low}_{sex}")
                 pboxes = [b[:6] + ["a"] for b in pboxes]
                 keys = ["a", "b"]
+                boxes = detail.apply(sid, n, r[3], sx == 0, boxes, has_t=False)
+                d["elements"] = elements(boxes)
+                dump(modeldir/f"{name}.json", d)
             else:
                 boxes, pboxes, keys = adult(r, sx == 0), pupa(r, sx == 0), ["a", "t", "b"]
+                boxes = detail.apply(sid, n, r[3], sx == 0, boxes)
                 refs = {k: ns+names[k] for k in keys}
                 model = {"parent": "minecraft:block/block", "textures": {"particle": refs["a"], **refs}, "elements": elements(boxes)}
                 length = max(b[5] for b in boxes) - min(b[2] for b in boxes)

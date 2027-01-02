@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import com.example.beetle.power.PowerSink;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.Vessel;
 import com.example.beetle.item.FloralFoamItem;
@@ -33,7 +34,7 @@ import java.util.Set;
  * Tủ mát điều nhiệt (mini / tiêu chuẩn / công nghiệp). Giữ nhiệt đã chỉnh khi có đá hoặc điện,
  * và chạy sinh học cho từng hũ nằm trên kệ, ghi thẳng vào BlockEntityTag của item.
  */
-public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Container, MenuProvider, Humidifiable {
+public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Container, MenuProvider, Humidifiable, PowerSink {
     public static final int MAX_ENERGY = 20000, MIN_TEMP = 16, MAX_TEMP = 28;
     private static final int MAX_COOLANT = 288000;
     private static final int STEP = 20, FE_PER_STEP = 200, ITEM_INTERVAL = 100;
@@ -76,6 +77,9 @@ public class BreedingChamberBlockEntity extends BeetleBlockEntity implements Con
     public int setTemp() { return setTemp; }
     public boolean running() { return running; }
     public int energy() { return energy; }
+
+    @Override
+    public int receivePower(int amount, boolean simulate) { return receiveEnergy(amount, simulate); }
 
     public int receiveEnergy(int amount, boolean simulate) {
         int taken = Math.max(0, Math.min(amount, MAX_ENERGY - energy));

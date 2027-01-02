@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import com.example.beetle.power.PowerNode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -19,7 +20,7 @@ import java.util.function.BiFunction;
  * Tủ mát điều nhiệt. Bản tiêu chuẩn ghép được với nhau (cao tối đa 4) thành một hệ làm mát dùng chung.
  * Bản mini và công nghiệp chỉ còn để đọc thế giới cũ.
  */
-public class IncubatorBlock extends BeetleBlock {
+public class IncubatorBlock extends BeetleBlock implements PowerNode {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     public enum Tier {

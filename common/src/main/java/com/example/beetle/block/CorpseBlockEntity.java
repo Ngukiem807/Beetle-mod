@@ -1,5 +1,8 @@
 package com.example.beetle.block;
 
+import com.example.beetle.item.Dissection;
+import com.example.beetle.item.MagnifierItem;
+import net.minecraft.world.InteractionHand;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import net.minecraft.core.BlockPos;
@@ -83,13 +86,19 @@ public class CorpseBlockEntity extends BeetleBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
-        if (!stack.is(BeetleContent.ETHANOL.get()) || specimen == null) return false;
-        if (specimen.preserved) { say(player, "Mẫu đã được ngâm cồn."); return true; }
-        specimen.preserved = true;
-        consume(stack, player);
-        if (!player.getAbilities().instabuild) give(player, new ItemStack(Items.GLASS_BOTTLE));
-        say(player, "Đã ngâm cồn, mẫu giữ được để làm tiêu bản.");
-        sync(look());
+        if (specimen == null) return false;
+        if (stack.is(BeetleContent.ETHANOL.get())) {
+            say(player, "Nhặt xác rồi bỏ vào Hộp ngâm cồn (ngâm 3 ngày).");
+        } else if (stack.is(BeetleContent.MAGNIFIER.get())) {
+            MagnifierItem.report(player, stack, specimen);
+        } else if (stack.is(BeetleContent.KNIFE.get())) {
+            Dissection.parts(specimen, new java.util.Random()).forEach(s -> give(player, s));
+            stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(InteractionHand.MAIN_HAND));
+            specimen = null;
+            level.removeBlock(worldPosition, false);
+        } else {
+            return false;
+        }
         return true;
     }
 

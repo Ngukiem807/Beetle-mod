@@ -1,5 +1,6 @@
 package com.example.beetle.block;
 
+import com.example.beetle.power.PowerSink;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BioTime;
@@ -27,7 +28,7 @@ import java.util.Random;
  * LOOK: trái cây 0 trống, 1 có mồi, 2 có mồi + bọ, 3 hết mồi còn bọ.
  *       đèn      0 tắt, 1 sáng, 2 sáng + bọ, 3 tắt còn bọ.
  */
-public class TrapBlockEntity extends BeetleBlockEntity {
+public class TrapBlockEntity extends BeetleBlockEntity implements PowerSink {
     private static final int CAPACITY = 4;
     private static final int INTERVAL = 200;
     private static final int DUST_TICKS = 12000, MAX_FUEL = 48000;
@@ -38,6 +39,15 @@ public class TrapBlockEntity extends BeetleBlockEntity {
     private int supply; // bẫy đèn: tick nhiên liệu còn lại
     private int lure;   // tick mồi lure còn lại
     private boolean active;
+    private int energy;  // bẫy đèn: điện từ lưới, thay cho glowstone
+
+    @Override
+    public int receivePower(int amount, boolean simulate) {
+        if (!lightTrap) return 0;
+        int taken = Math.max(0, Math.min(amount, 800 - energy));
+        if (!simulate) energy += taken;
+        return taken;
+    }
 
     private TrapBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, boolean lightTrap) {
         super(type, pos, state);
@@ -57,7 +67,8 @@ public class TrapBlockEntity extends BeetleBlockEntity {
         if (level.getGameTime() % INTERVAL != 0) return;
         boolean night = level.isNight();
         if (lightTrap) {
-            boolean powered = level.hasNeighborSignal(worldPosition);
+            boolean powered = level.hasNeighborSignal(worldPosition) || energy >= 200;
+            if (night && energy >= 200) energy -= 200;
             active = night && level.canSeeSky(worldPosition.above()) && (powered || supply > 0);
             if (active && !powered) supply = Math.max(0, supply - INTERVAL);
         } else {

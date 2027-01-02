@@ -5,13 +5,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "common/src/main/resources"; A = RES / "assets/beetlebreeding"; D = RES / "data/beetlebreeding"
 src = (ROOT / "common/src/main/java/com/example/beetle/BeetleContent.java").read_text("utf-8")
 blocks = set(re.findall(r'(?:r\.block\(|jar\(r, |box\(r, |chamber\(r, |simple\(r, )\s*"([a-z0-9_]+)"', src))
-items = set(re.findall(r'(?:vessel\(r, |blockItem\(r, |hidden\(r, |r\.item\(|listed\(r, |stack\(r, |measure\(r, |tool\(r, |food\(r, |spawnEgg\()\s*"([a-z0-9_]+)"', src))
+items = set(re.findall(r'(?:vessel\(r, |blockItem\(r, |hidden\(r, |r\.item\(|listed\(r, |stack\(r, |measure\(r, |tool\(r, |food\(r, |spawnEgg\(|weapon\(r, )\s*"([a-z0-9_]+)"', src))
+if "BeetleArmorItem.Material" in src:  # đăng ký bằng vòng lặp
+    items |= {f"{m}_{t}" for m in ("chitin", "scale") for t in ("helmet", "chestplate", "leggings", "boots")}
+guide = (ROOT / "common/src/main/java/com/example/beetle/core/ItemGuide.java").read_text("utf-8")
+documented = set(re.findall(r'add\("([a-z0-9_]+)"', guide))
 bad = []
 for b in blocks:
     if not (A / "blockstates" / f"{b}.json").exists(): bad.append(f"thiếu blockstate {b}")
     if not (D / "loot_tables/blocks" / f"{b}.json").exists(): bad.append(f"thiếu loot {b}")
 for i in items:
     if not (A / "models/item" / f"{i}.json").exists(): bad.append(f"thiếu model item {i}")
+for i in items - documented:
+    bad.append(f"sổ tay chưa có mục cho {i}")
 for code in ("vi_vn", "en_us"):
     L = json.loads((A / "lang" / f"{code}.json").read_text("utf-8"))
     for n in blocks | items:

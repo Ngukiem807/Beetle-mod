@@ -1,5 +1,6 @@
 package com.example.beetle.item;
 
+import com.example.beetle.net.Notify;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
 import com.example.beetle.block.RearingBoxBlockEntity;
@@ -158,7 +159,7 @@ public class VesselItem extends BlockItem {
         if (message == null) return false;
         v.lastTime = player.level().getGameTime();
         write(jar, v);
-        player.displayClientMessage(Component.literal(message), true);
+        if (player.level().isClientSide) Notify.toast(player, message);
         return true;
     }
 
@@ -178,7 +179,7 @@ public class VesselItem extends BlockItem {
         }
         int need = RearingBoxBlockEntity.soilsFor(volumeMl());
         if (!player.getAbilities().instabuild && soil.getCount() < need) {
-            if (level.isClientSide) player.displayClientMessage(Component.literal("Cần " + need + " phần mùn."), true);
+            if (level.isClientSide) Notify.toast(player, "Cần " + need + " phần mùn.");
             return InteractionResultHolder.pass(stack);
         }
         if (!level.isClientSide) {
@@ -206,8 +207,7 @@ public class VesselItem extends BlockItem {
             }
         }
         for (BeetleData b : v.beetles) {
-            line(tooltip, String.format(Locale.ROOT, "%s: %s%s", b.species.vi, b.stageLabel(),
-                    b.stage.isFeedingLarva() ? String.format(Locale.ROOT, " %.1f g", b.weight) : ""));
+            line(tooltip, String.format(Locale.ROOT, "%s: %s", b.species.vi, b.stage.label));
         }
     }
 

@@ -1,5 +1,14 @@
 package com.example.beetle.client;
 
+import com.example.beetle.BeetleContent;
+import com.example.beetle.core.ItemGuide;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.Habitat;
 import com.example.beetle.core.Records;
@@ -23,9 +32,14 @@ import java.util.Locale;
 
 /** Sổ tay bách khoa: ba phân họ, cẩm nang nuôi và kỷ lục cá nhân. */
 public class EncyclopediaScreen extends Screen {
-    private static final String[] TABS = {"Bọ hung", "Kẹp kìm", "Bọ hoa", "Cẩm nang", "Kỷ lục"};
+    private static final String[] TABS = {"Bọ hung", "Kẹp kìm", "Bọ hoa", "Cẩm nang", "Kỷ lục", "Vật phẩm"};
     private static final int WIDTH = 312, HEIGHT = 222, ROWS = 13, ROW_HEIGHT = 12, LINES = 17;
-    private static final int GUIDE = 3, RECORDS = 4;
+    private static final int GUIDE = 3, RECORDS = 4, ITEMS = 5;
+
+    private final List<Item> items = new ArrayList<>();
+    private Item picked;
+    private List<Recipe<?>> recipes = List.of();
+    private int recipeIndex, textScroll;
 
     private final InteractionHand hand;
     private final List<List<Species>> families = new ArrayList<>();
@@ -61,7 +75,7 @@ public class EncyclopediaScreen extends Screen {
                 tab = index;
                 page = 0;
                 if (index < families.size()) selected = families.get(index).get(0);
-            }).bounds(left() + 4 + i * 61, top() + 3, 60, 16).build());
+            }).bounds(left() + 3 + i * 51, top() + 3, 50, 16).build());
         }
         addRenderableWidget(Button.builder(Component.literal("<"), b -> turn(-1))
                 .bounds(left() + 6, top() + HEIGHT - 18, 24, 14).build());
@@ -75,10 +89,14 @@ public class EncyclopediaScreen extends Screen {
             }
         }
         guide = wrapped;
+        items.clear();
+        BeetleContent.itemTab().forEach(s -> items.add(s.get()));
+        if (picked == null && !items.isEmpty()) pick(items.get(0));
     }
 
     private int pages() {
         if (tab == GUIDE) return Math.max(1, (guide.size() + LINES - 1) / LINES);
+        if (tab == ITEMS) return Math.max(1, (items.size() + ROWS - 1) / ROWS);
         if (tab == RECORDS) return Math.max(1, (records.seenCount() + LINES - 2) / (LINES - 1));
         return (families.get(tab).size() + ROWS - 1) / ROWS;
     }
@@ -87,6 +105,10 @@ public class EncyclopediaScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+        if (tab == ITEMS && mouseX > left() + 106) {
+            textScroll = Math.max(0, textScroll - (int) Math.signum(amount));
+            return true;
+        }
         turn(amount > 0 ? -1 : 1);
         return true;
     }
@@ -94,6 +116,7 @@ public class EncyclopediaScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (tab == ITEMS) return clickItems((int) mouseX - left() - 6, (int) mouseY - top() - 24);
         if (tab >= families.size()) return false;
         int x = (int) mouseX - left() - 6, y = (int) mouseY - top() - 24;
         if (x < 0 || x >= 96 || y < 0) return false;
@@ -121,9 +144,105 @@ public class EncyclopediaScreen extends Screen {
         g.fill(x, y + 21, x + WIDTH, y + 22, 0xFF8D6E40);
         if (tab == GUIDE) guidePage(g, x, y);
         else if (tab == RECORDS) recordPage(g, x, y);
+        else if (tab == ITEMS) itemPage(g, x, y);
         else speciesPage(g, x, y);
         text(g, (page + 1) + "/" + pages(), x + 42, y + HEIGHT - 15, 0xFFBCAAA4);
         super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private static String idOf(Item item) { return BuiltInRegistries.ITEM.getKey(item).getPath(); }
+
+    /** Chọn một vật phẩm và gom mọi công thức làm ra nó. */
+    private void pick(Item item) {
+        picked = item;
+        recipeIndex = 0;
+        textScroll = 0;
+        List<Recipe<?>> found = new ArrayList<>();
+        if (minecraft != null && minecraft.level != null) {
+            for (Recipe<?> recipe : minecraft.level.getRecipeManager().getRecipes()) {
+                if (recipe.getResultItem(minecraft.level.registryAccess()).is(item)) found.add(recipe);
+            }
+        }
+        recipes = found;
+    }
+
+    private boolean clickItems(int x, int y) {
+        if (x >= 0 && x < 98 && y >= 0 && y / ROW_HEIGHT < ROWS) {
+            int index = page * ROWS + y / ROW_HEIGHT;
+            if (index < items.size()) {
+                pick(items.get(index));
+                return true;
+            }
+        } else if (x >= 106 && y >= 14 && y < 72 && recipes.size() > 1) {
+            recipeIndex = (recipeIndex + 1) % recipes.size();
+            return true;
+        }
+        return false;
+    }
+
+    private void itemPage(GuiGraphics g, int x, int y) {
+        for (int i = 0; i < ROWS && page * ROWS + i < items.size(); i++) {
+            Item item = items.get(page * ROWS + i);
+            int line = y + 24 + i * ROW_HEIGHT;
+            if (item == picked) g.fill(x + 4, line - 1, x + 104, line + 10, 0xFF5D4037);
+            text(g, font.plainSubstrByWidth(new ItemStack(item).getHoverName().getString(), 96), x + 6, line,
+                    item == picked ? 0xFFFFE0A3 : 0xFFD7CCC8);
+        }
+        g.fill(x + 106, y + 24, x + 107, y + HEIGHT - 4, 0xFF5D4037);
+        if (picked == null) return;
+        ItemStack stack = new ItemStack(picked);
+        int left = x + 112;
+        g.renderItem(stack, left, y + 25);
+        text(g, font.plainSubstrByWidth(stack.getHoverName().getString(), 176), left + 20, y + 29, 0xFFFFD27F);
+        int line = y + 45;
+        if (recipes.isEmpty()) {
+            text(g, "Không chế tạo bằng bàn (xem cách lấy bên dưới).", left, line, 0xFF9E9E9E);
+            line += 13;
+        } else {
+            line = recipe(g, recipes.get(recipeIndex % recipes.size()), left, line);
+        }
+        ItemGuide.Entry entry = ItemGuide.ENTRIES.get(idOf(picked));
+        if (entry == null) return;
+        List<Line> lines = new ArrayList<>();
+        wrap(lines, "Công dụng: " + entry.use(), 0xFFE8E0D0);
+        wrap(lines, "Cách dùng/dựng: " + entry.how(), 0xFFA5D6A7);
+        int skip = Math.min(textScroll, Math.max(0, lines.size() - 4));
+        for (int i = skip; i < lines.size() && line < y + HEIGHT - 11; i++, line += 9) {
+            g.drawString(font, lines.get(i).text(), left, line, lines.get(i).color(), false);
+        }
+    }
+
+    private void wrap(List<Line> out, String text, int color) {
+        for (FormattedCharSequence part : font.split(Component.literal(text), 194)) out.add(new Line(part, color));
+    }
+
+    /** Vẽ lưới chế tạo 3x3; bấm vào lưới để xem công thức khác. */
+    private int recipe(GuiGraphics g, Recipe<?> recipe, int x, int y) {
+        List<Ingredient> parts = recipe.getIngredients();
+        int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
+        long tick = minecraft.level == null ? 0 : minecraft.level.getGameTime() / 30;
+        for (int cell = 0; cell < 9; cell++) {
+            int cx = x + cell % 3 * 18, cy = y + cell / 3 * 18;
+            g.fill(cx, cy, cx + 17, cy + 17, 0xFF4E4036);
+            int row = cell / 3, column = cell % 3;
+            int index = column < width ? row * width + column : -1;
+            if (index < 0 || index >= parts.size()) continue;
+            ItemStack[] options = parts.get(index).getItems();
+            if (options.length > 0) g.renderItem(options[(int) (tick % options.length)], cx, cy);
+        }
+        String id = idOf(picked);
+        ItemStack result = recipe.getResultItem(minecraft.level.registryAccess());
+        text(g, "→", x + 60, y + 23, -1);
+        g.renderItem(result, x + 74, y + 18);
+        text(g, "x" + result.getCount(), x + 93, y + 23, -1);
+        String station = recipe.getType() == RecipeType.STONECUTTING ? "Máy cắt đá"
+                : recipe.getType() == RecipeType.SMELTING ? "Lò nung"
+                : recipe instanceof ShapedRecipe ? "Bàn chế tạo" : "Chế tạo (xếp tuỳ ý)";
+        text(g, station, x + 112, y + 2, 0xFF9E9E9E);
+        if (recipes.size() > 1) {
+            text(g, "bấm lưới: " + (recipeIndex + 1) + "/" + recipes.size(), x + 112, y + 13, 0xFF80DEEA);
+        }
+        return y + 58;
     }
 
     private void guidePage(GuiGraphics g, int x, int y) {

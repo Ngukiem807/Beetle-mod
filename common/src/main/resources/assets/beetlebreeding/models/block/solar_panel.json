@@ -1,0 +1,142 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:cutout",
+ "textures": {
+  "m": "beetlebreeding:block/machine",
+  "d": "beetlebreeding:block/machine_dark",
+  "c": "beetlebreeding:block/copper_coil",
+  "h": "beetlebreeding:block/dark_hole",
+  "s": "beetlebreeding:block/solar_cell",
+  "particle": "beetlebreeding:block/solar_cell"
+ },
+ "elements": [
+  {
+   "from": [
+    6,
+    0,
+    6
+   ],
+   "to": [
+    10,
+    3,
+    10
+   ],
+   "faces": {
+    "up": {
+     "texture": "#d"
+    },
+    "down": {
+     "texture": "#d"
+    },
+    "north": {
+     "texture": "#d"
+    },
+    "south": {
+     "texture": "#d"
+    },
+    "east": {
+     "texture": "#d"
+    },
+    "west": {
+     "texture": "#d"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    0,
+    3
+   ],
+   "to": [
+    13,
+    1,
+    13
+   ],
+   "faces": {
+    "up": {
+     "texture": "#d"
+    },
+    "down": {
+     "texture": "#d"
+    },
+    "north": {
+     "texture": "#d"
+    },
+    "south": {
+     "texture": "#d"
+    },
+    "east": {
+     "texture": "#d"
+    },
+    "west": {
+     "texture": "#d"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    3,
+    0
+   ],
+   "to": [
+    16,
+    5,
+    16
+   ],
+   "faces": {
+    "up": {
+     "texture": "#m"
+    },
+    "down": {
+     "texture": "#m"
+    },
+    "north": {
+     "texture": "#m"
+    },
+    "south": {
+     "texture": "#m"
+    },
+    "east": {
+     "texture": "#m"
+    },
+    "west": {
+     "texture": "#m"
+    }
+   }
+  },
+  {
+   "from": [
+    0.5,
+    5,
+    0.5
+   ],
+   "to": [
+    15.5,
+    5.3,
+    15.5
+   ],
+   "faces": {
+    "up": {
+     "texture": "#s"
+    },
+    "down": {
+     "texture": "#s"
+    },
+    "north": {
+     "texture": "#s"
+    },
+    "south": {
+     "texture": "#s"
+    },
+    "east": {
+     "texture": "#s"
+    },
+    "west": {
+     "texture": "#s"
+    }
+   }
+  }
+ ]
+}

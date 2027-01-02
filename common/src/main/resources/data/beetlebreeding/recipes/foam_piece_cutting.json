@@ -1,0 +1,8 @@
+{
+ "type": "minecraft:stonecutting",
+ "ingredient": {
+  "item": "beetlebreeding:floral_foam_block"
+ },
+ "result": "beetlebreeding:foam_piece",
+ "count": 6
+}

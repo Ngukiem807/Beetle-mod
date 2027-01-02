@@ -1,5 +1,10 @@
 package com.example.beetle.entity;
 
+import com.example.beetle.item.Dissection;
+import com.example.beetle.core.Mutation;
+import com.example.beetle.item.MutationEffects;
+import net.minecraft.world.item.Items;
+import com.example.beetle.net.Notify;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.Climate;
 import com.example.beetle.block.CorpseBlockEntity;
@@ -14,7 +19,6 @@ import com.example.beetle.core.Habitat;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
 import com.example.beetle.core.Temper;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -58,7 +62,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Random;
 
 /** Bọ trưởng thành ngoài thế giới: bò, leo và bám thân cây. Dữ liệu sinh học giữ nguyên khi bắt/thả. */
@@ -116,6 +119,7 @@ public class BeetleEntity extends PathfinderMob {
 
     public void setBeetle(BeetleData d) {
         data = d;
+        applyHealth();
         entityData.set(DATA, d.save());
     }
 
@@ -145,10 +149,18 @@ public class BeetleEntity extends PathfinderMob {
         entityData.define(SNAPPING, false);
     }
 
+    /** Thời điểm client nhận dữ liệu gần nhất, để hoạt ảnh chuyển giai đoạn chạy tiếp. */
+    private int dataTick;
+
+    public float daysSinceSync() { return (float) ((tickCount - dataTick) / BioTime.TICKS_PER_BIO_DAY); }
+
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (DATA.equals(key)) clientData = null;
+        if (DATA.equals(key)) {
+            clientData = null;
+            dataTick = tickCount;
+        }
         if (CLING.equals(key)) clingAge = 0;
     }
 
@@ -174,8 +186,40 @@ public class BeetleEntity extends PathfinderMob {
         }
         setReleased(tag.getBoolean("Released"));
         // bọ lưu từ bản cũ còn 6 máu
-        if (getAttribute(Attributes.MAX_HEALTH) != null) getAttribute(Attributes.MAX_HEALTH).setBaseValue(2.0);
-        setHealth(Math.min(getHealth(), 2.0f));
+        applyHealth();
+    }
+
+    /** Bọ thường 2 máu; dòng Iron có giáp thép nên 12 máu. */
+    private void applyHealth() {
+        if (level().isClientSide || getAttribute(Attributes.MAX_HEALTH) == null) return;
+        double max = data != null && data.mutation == Mutation.IRON ? 12.0 : 2.0;
+        boolean full = getHealth() >= getMaxHealth();
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(max);
+        setHealth(full ? (float) max : Math.min(getHealth(), (float) max));
+    }
+
+    public boolean isReleased() { return released; }
+
+    @Override
+    public boolean fireImmune() {
+        BeetleData d = beetle();
+        return d != null && d.mutation == Mutation.EMBER || super.fireImmune();
+    }
+
+    /** Hạt hiệu ứng riêng của từng dòng đột biến (chỉ ở client). */
+    private void sparkle() {
+        BeetleData d = beetle();
+        if (d == null || d.mutation == Mutation.NONE || random.nextInt(6) != 0) return;
+        var particle = switch (d.mutation) {
+            case ENERGY -> ParticleTypes.ELECTRIC_SPARK;
+            case EMBER -> ParticleTypes.FLAME;
+            case FROST -> ParticleTypes.SNOWFLAKE;
+            case CRYSTAL -> ParticleTypes.END_ROD;
+            case GOLDEN, IRON -> ParticleTypes.WAX_ON;
+            default -> ParticleTypes.SMOKE;
+        };
+        level().addParticle(particle, getX() + (random.nextDouble() - 0.5) * 0.4, getY() + 0.1 + random.nextDouble() * 0.25,
+                getZ() + (random.nextDouble() - 0.5) * 0.4, 0, 0.01, 0);
     }
 
     @Override
@@ -212,7 +256,13 @@ public class BeetleEntity extends PathfinderMob {
             clingAge++;
             followCarrier();
         }
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            sparkle();
+            return;
+        }
+        if (isClinging() && tickCount % 40 == 0 && data != null && carrier() != null) {
+            MutationEffects.apply(carrier(), data.mutation);
+        }
         temper.calm(1);
         if (fightCooldown > 0) fightCooldown--;
         if (snapTicks > 0 && --snapTicks == 0) entityData.set(SNAPPING, false);
@@ -835,14 +885,11 @@ public class BeetleEntity extends PathfinderMob {
     }
 
     private void describe(Player player) {
-        say(player, String.format(Locale.ROOT, "%s %s | %.1f mm | %s | %s%s",
-                data.species.vi, data.sex == BeetleData.Sex.MALE ? "♂" : "♀", data.sizeMm,
-                data.generationLabel(), data.stageLabel(),
-                data.deformed ? " | " + data.deformity.label : ""));
+        say(player, "Muốn biết chỉ số hãy dùng kính lúp, cân hoặc thước. Shift + tay không để nhặt.");
     }
 
     private static void say(Player player, String message) {
-        player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.YELLOW));
+        Notify.toast(player, message);
     }
 
     // ---------- Hành vi vật lý ----------
@@ -852,6 +899,7 @@ public class BeetleEntity extends PathfinderMob {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
         spawnAtLocation(new ItemStack(BeetleContent.CHITIN.get(), 1 + random.nextInt(2)));
         if (data == null) return;
+        Dissection.extras(data, new java.util.Random()).forEach(this::spawnAtLocation);
         data.kill("Bị giết");
         // bọ nuôi luôn để lại xác làm tiêu bản, bọ hoang chỉ thỉnh thoảng còn nguyên
         if (released || data.reared || random.nextFloat() < 0.3f) spawnAtLocation(BeetleContent.beetleStack(data));
@@ -879,7 +927,8 @@ public class BeetleEntity extends PathfinderMob {
     @Override
     protected Component getTypeName() {
         BeetleData d = beetle();
-        return d == null ? super.getTypeName() : Component.literal(d.species.vi);
+        return d == null ? super.getTypeName() : Component.literal(d.mutation == Mutation.NONE
+                ? d.species.vi : "★ " + d.mutation.displayName(d.species));
     }
 
     @Override

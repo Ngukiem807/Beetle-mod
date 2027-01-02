@@ -1,10 +1,9 @@
 package com.example.beetle.block;
 
+import com.example.beetle.net.Notify;
 import com.example.beetle.core.BioTime;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -82,7 +81,7 @@ public abstract class BeetleBlockEntity extends BlockEntity {
     }
 
     protected static void say(Player player, String message) {
-        player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.YELLOW));
+        Notify.toast(player, message);
     }
 
     protected static void consume(ItemStack stack, Player player) {

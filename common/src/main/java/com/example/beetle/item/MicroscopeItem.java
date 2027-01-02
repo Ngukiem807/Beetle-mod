@@ -1,5 +1,9 @@
 package com.example.beetle.item;
 
+import com.example.beetle.net.Notify;
+import com.example.beetle.core.Mutation;
+import java.util.List;
+import java.util.ArrayList;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.Genome;
 import com.example.beetle.core.Stage;
@@ -44,7 +48,7 @@ public class MicroscopeItem extends Item {
                 && (player.getAbilities().instabuild || slideSlot(player) >= 0);
         if (!ready) {
             if (level.isClientSide) {
-                player.displayClientMessage(Component.literal("Cần mẫu ở tay kia và một tấm kính trong túi."), true);
+                Notify.toast(player, "Cần mẫu ở tay kia và một tấm kính trong túi.");
             }
             return InteractionResultHolder.pass(stack);
         }
@@ -67,17 +71,21 @@ public class MicroscopeItem extends Item {
     }
 
     private static void report(Player player, BeetleData b) {
-        say(player, "--- Kính hiển vi: " + b.species.vi + ", " + b.stage.label + " ---");
-        if (b.stage == Stage.EGG) say(player, b.fertile ? "Phôi đang phân chia." : "Không có phôi: trứng KHÔNG thụ tinh.");
+        List<String> out = new ArrayList<>();
+        out.add("#" + b.species.vi + ", " + b.stage.label);
+        if (b.stage == Stage.EGG) {
+            out.add(b.fertile ? "+Phôi đang phân chia." : "!Không có phôi: trứng KHÔNG thụ tinh.");
+        }
         Genome g = b.genome;
-        say(player, g.lethalHomozygous() ? "Mang HAI alen gene chết: sẽ chết non."
-                : g.lethalCarrier() ? "Mang một alen gene chết (khoẻ, nhưng truyền cho con)." : "Không thấy gene chết.");
-        if (b.weak) say(player, "Phát hiện bất thường phát triển.");
-        for (String hidden : g.carried()) say(player, "Gene lặn: " + hidden);
-        say(player, String.format(java.util.Locale.ROOT, "Cận huyết: %d bậc phạt", b.inbreedingPenaltySteps()));
+        out.add(g.lethalHomozygous() ? "!Mang HAI alen gene chết: sẽ chết non."
+                : g.lethalCarrier() ? "!Mang một alen gene chết (khoẻ, nhưng truyền cho con)."
+                : "+Không thấy gene chết.");
+        if (b.weak) out.add("!Phát hiện bất thường phát triển.");
+        for (String hidden : g.carried()) out.add("Gene lặn: " + hidden);
+        if (b.mutation != Mutation.NONE) out.add("+Gene đột biến: " + b.mutation.displayName(b.species));
+        out.add(String.format(java.util.Locale.ROOT, "Cận huyết: %d bậc phạt", b.inbreedingPenaltySteps()));
+        Notify.panel(player, "Kính hiển vi", out);
     }
 
-    private static void say(Player player, String text) {
-        player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.AQUA));
-    }
+
 }

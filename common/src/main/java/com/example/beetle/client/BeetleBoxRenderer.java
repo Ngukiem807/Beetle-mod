@@ -138,9 +138,15 @@ public class BeetleBoxRenderer implements BlockEntityRenderer<BeetleContainerBlo
             pose.translate(0, scale * 0.45f, 0);
             pose.mulPose(Axis.XP.rotationDegrees(-90));
         }
-        pose.scale(scale, scale, scale);
-        BeetleRig.get(rig).render(pose, buffers, light, overlay,
-                new BeetleRig.Anim(time, walk, gait, open, !alive, metallic), variant, look);
+        float molt = MoltAnimation.progress(b);
+        if (molt >= 0) {
+            MoltAnimation.render(pose, buffers, b, molt, scale, time, light, overlay);
+        } else {
+            MoltAnimation.twitch(pose, b, time);
+            pose.scale(scale, scale, scale);
+            BeetleRig.get(rig).render(pose, buffers, light, overlay,
+                    new BeetleRig.Anim(time, walk, gait, open, !alive, metallic), variant, look);
+        }
         pose.popPose();
     }
 

@@ -1,7 +1,7 @@
 package com.example.beetle.item;
 
+import com.example.beetle.net.Notify;
 import com.example.beetle.block.BeetleBlockEntity;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -22,7 +22,7 @@ public class DebugClockItem extends Item {
         }
         if (!level.isClientSide) {
             be.skip(BeetleBlockEntity.SKIP_DAYS, false);
-            player.sendSystemMessage(Component.literal("Đã tua 10 ngày Minecraft, không chăm sóc."));
+            Notify.toast(player, "Đã tua 10 ngày Minecraft, không chăm sóc.");
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

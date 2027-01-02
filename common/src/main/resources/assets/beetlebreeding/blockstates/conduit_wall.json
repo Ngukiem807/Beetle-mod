@@ -1,0 +1,28 @@
+{
+ "variants": {
+  "look=0,waterlogged=false": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=0,waterlogged=true": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=1,waterlogged=false": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=1,waterlogged=true": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=2,waterlogged=false": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=2,waterlogged=true": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=3,waterlogged=false": {
+   "model": "beetlebreeding:block/conduit_wall"
+  },
+  "look=3,waterlogged=true": {
+   "model": "beetlebreeding:block/conduit_wall"
+  }
+ }
+}

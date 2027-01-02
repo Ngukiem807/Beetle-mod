@@ -1,5 +1,10 @@
 package com.example.beetle.block;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import com.example.beetle.core.Observe;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.BiologySimulator;
@@ -50,6 +55,8 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity imple
     protected void accept(BeetleData b, Player player) { beetles.add(b); }
 
     public double humidity() { return humidity; }
+    public double airTemp() { return airTemp; }
+    public String headerText() { return header(); }
     protected void setHumidity(double value) { humidity = Math.max(0, Math.min(100, value)); }
     protected void lockHumidity() { locked = true; }
 
@@ -94,9 +101,28 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity imple
         airTemp = Climate.airTemp(level, worldPosition);
         airRh = Climate.airHumidity(level, worldPosition);
         if (waterlogged()) setHumidity(100);
+        List<Stage> before = new ArrayList<>();
+        for (BeetleData b : beetles) before.add(b.stage);
         advanceDays(days);
         sync(look());
         checkSmell(days);
+        showTransitions(before);
+    }
+
+    /** Âm thanh và hạt khi có con nở, lột xác, hoá nhộng hay vũ hoá. */
+    private void showTransitions(List<Stage> before) {
+        if (!(level instanceof ServerLevel server)) return;
+        for (int i = 0; i < Math.min(before.size(), beetles.size()); i++) {
+            BeetleData b = beetles.get(i);
+            if (b.stage == before.get(i) || !b.isAlive()) continue;
+            server.sendParticles(b.stage == Stage.TENERAL ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.POOF,
+                    worldPosition.getX() + 0.5, worldPosition.getY() + 0.8, worldPosition.getZ() + 0.5,
+                    5, 0.2, 0.1, 0.2, 0.01);
+            level.playSound(null, worldPosition,
+                    b.stage == Stage.PUPA || b.stage == Stage.TENERAL ? SoundEvents.HONEY_BLOCK_PLACE
+                            : SoundEvents.SLIME_SQUISH_SMALL, SoundSource.BLOCKS, 0.6f, 1.4f);
+            return;
+        }
     }
 
     private boolean waterlogged() {
@@ -243,10 +269,9 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity imple
         consume(stack, player);
     }
 
+    /** Tay không: client mở màn hình hộp, server không cần làm gì. */
     @Override
-    public void useEmpty(Player player, boolean sneaking) {
-        showStatus(player);
-    }
+    public void useEmpty(Player player, boolean sneaking) {}
 
     /** Chỉ số cá thể sẽ lấy ra, -1 nếu không lấy được. */
     protected int extractIndex() { return beetles.size() - 1; }
@@ -288,39 +313,10 @@ public abstract class BeetleContainerBlockEntity extends BeetleBlockEntity imple
 
     // ---------- Hiển thị ----------
 
-    public void showStatus(Player player) {
-        say(player, header());
-        int shown = 0, eggs = 0;
-        for (BeetleData b : beetles) {
-            if (b.stage == Stage.EGG) { if (b.isAlive()) eggs++; continue; } // trứng hỏng không báo
-            if (shown++ >= 6) continue;
-            if (!b.isAlive()) { say(player, "✖ " + b.species.latin + ": " + b.deathCause); continue; }
-            int bars = (int) (progress(b) * 10);
-            String extra = b.cellBroken && !b.artificialCell ? " | KÉN SẬP!" : "";
-            if (b.shockDays > 0) extra += " | SỐC VI SINH";
-            if (b.deformed) extra += " | " + b.deformity.label;
-            if (b.stage == Stage.ADULT) {
-                extra += String.format(Locale.ROOT, " | jelly %.0f/7 ngày", Math.min(7, b.jellyDays));
-                if (b.sire != null) extra += " | đã giao phối, còn " + b.eggsLeft + " trứng";
-                if (b.mandibleTied) extra += " | đã buộc kìm";
-            }
-            say(player, String.format(Locale.ROOT, "%s %s [%s%s] %s | HP %.0f%s",
-                    b.stageLabel(), b.sex == BeetleData.Sex.MALE ? "♂" : "♀",
-                    "■".repeat(bars), "□".repeat(10 - bars), b.species.latin, b.health, extra));
-        }
-        if (eggs > 0) say(player, "Trứng: " + eggs);
-    }
+
 
     public static double progress(BeetleData b) {
-        Species s = b.species;
-        double need = switch (b.stage) {
-            case EGG -> s.eggDays; case L1 -> s.l1Days; case L2 -> s.l2Days; case L3 -> s.l3Days;
-            case PREPUPA -> s.prepupaDays; case PUPA -> s.pupaDays; case TENERAL -> s.teneralDays;
-            case DORMANT -> s.dormancyDays;
-            case ADULT -> s.adultDays;
-        };
-        double done = b.stage == Stage.ADULT ? b.adultDays + b.lifeLost : b.stageDays;
-        return Math.max(0, Math.min(1, done / need));
+        return Observe.progress(b);
     }
 
     // ---------- Lưu ----------

@@ -1,0 +1,28 @@
+{
+ "variants": {
+  "look=0,waterlogged=false": {
+   "model": "beetlebreeding:block/trap_core_0"
+  },
+  "look=0,waterlogged=true": {
+   "model": "beetlebreeding:block/trap_core_0"
+  },
+  "look=1,waterlogged=false": {
+   "model": "beetlebreeding:block/trap_core_1"
+  },
+  "look=1,waterlogged=true": {
+   "model": "beetlebreeding:block/trap_core_1"
+  },
+  "look=2,waterlogged=false": {
+   "model": "beetlebreeding:block/trap_core_2"
+  },
+  "look=2,waterlogged=true": {
+   "model": "beetlebreeding:block/trap_core_2"
+  },
+  "look=3,waterlogged=false": {
+   "model": "beetlebreeding:block/trap_core_2"
+  },
+  "look=3,waterlogged=true": {
+   "model": "beetlebreeding:block/trap_core_2"
+  }
+ }
+}

@@ -1,5 +1,9 @@
 package com.example.beetle.item;
 
+import com.example.beetle.net.Notify;
+import com.example.beetle.core.Genome;
+import com.example.beetle.core.SizeModel;
+import java.util.Locale;
 import com.example.beetle.client.ClientScreens;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.data.RecordStore;
@@ -26,6 +30,22 @@ public class MeasureToolItem extends Item {
         this.kind = kind;
     }
 
+    /** Ghi kết quả đo lên chính vật phẩm bọ: tooltip chỉ hiện những gì đã đo bằng dụng cụ. */
+    private void stamp(ItemStack beetle, BeetleData b) {
+        var tag = beetle.getOrCreateTag();
+        if (kind == Kind.SCALE) {
+            tag.putDouble("SeenWeight", b.weight);
+        } else if (kind == Kind.CALIPER) {
+            tag.putString("SeenLength", b.sizeMm > 0
+                    ? String.format(Locale.ROOT, "%.1f mm, hạng %s%s", b.sizeMm, SizeModel.rank(b),
+                    SizeModel.giantWeapon(b) ? " (sừng/kìm khổng lồ)" : "") : "chưa có số đo");
+        } else {
+            Genome g = b.genome;
+            tag.putString("SeenGenes", "Mắt " + g.eye().label + " | màu " + g.color().label
+                    + " | sừng " + g.hornShape().label);
+        }
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -33,9 +53,11 @@ public class MeasureToolItem extends Item {
                 hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND));
         if (level.isClientSide) {
             if (data != null) ClientScreens.openMeasure(data, kind);
-            else player.displayClientMessage(Component.literal("Cầm bọ hoặc ấu trùng ở tay còn lại."), true);
-        } else if (kind != Kind.GENES) {
-            RecordStore.submit(player, data); // cân, thước tự lưu kỷ lục
+            else Notify.toast(player, "Cầm bọ hoặc ấu trùng ở tay còn lại.");
+        } else if (data != null) {
+            stamp(player.getItemInHand(
+                    hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND), data);
+            if (kind != Kind.GENES) RecordStore.submit(player, data); // cân, thước tự lưu kỷ lục
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

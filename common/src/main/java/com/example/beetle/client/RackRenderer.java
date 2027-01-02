@@ -31,8 +31,14 @@ public class RackRenderer implements BlockEntityRenderer<RackBlockEntity> {
             ItemStack stack = be.jar(i);
             if (!(stack.getItem() instanceof VesselItem)) continue;
             Vessel v = VesselItem.read(stack);
-            float x = 0.04f + (i % 3) * 0.32f, y = i < 3 ? 0.565f : 0.065f, z = 0.2f;
-            jar(pose, buffers, v, x, y, z, 0.28f, time + i * 97, light, overlay);
+            // cỡ hũ thấy rõ trên kệ; hũ đại chiếm hai ô
+            int ml = v.volumeMl;
+            boolean big = ml >= 5000, cell = v.kind == Vessel.Kind.CELL;
+            float w = big ? 0.6f : ml >= 3200 ? 0.3f : ml >= 1400 ? 0.27f : ml >= 800 ? 0.24f : 0.2f;
+            float d = big ? 0.62f : ml >= 3200 ? 0.52f : w;
+            float h = cell ? w * 0.35f : big ? 0.34f : ml >= 3200 ? 0.3f : ml >= 1400 ? 0.34f : ml >= 800 ? 0.28f : 0.22f;
+            float x = 0.04f + (i % 3) * 0.32f + (big ? 0 : (0.28f - w) / 2), y = i < 3 ? 0.565f : 0.065f;
+            jar(pose, buffers, v, x, y, 0.5f - d / 2, w, h, d, time + i * 97, light, overlay);
         }
         pose.popPose();
     }
@@ -40,22 +46,24 @@ public class RackRenderer implements BlockEntityRenderer<RackBlockEntity> {
     /** Một hũ thu nhỏ: vỏ kính, nắp, ruột. Dùng chung cho kệ và tủ mát. */
     static void jar(PoseStack pose, MultiBufferSource buffers, Vessel v, float x, float y, float z, float size,
                     float time, int light, int overlay) {
-        boolean cell = v.kind == Vessel.Kind.CELL;
-        float height = size * (cell ? 0.35f : v.volumeMl >= 3200 ? 0.95f : v.volumeMl >= 1400 ? 1.3f
-                : v.volumeMl >= 800 ? 1.15f : 0.9f);
-        height = Math.min(height, 0.4f);
-        if (cell) {
+        float height = size * (v.kind == Vessel.Kind.CELL ? 0.35f : v.volumeMl >= 3200 ? 0.95f
+                : v.volumeMl >= 1400 ? 1.3f : v.volumeMl >= 800 ? 1.15f : 0.9f);
+        jar(pose, buffers, v, x, y, z, size, Math.min(height, 0.4f), size, time, light, overlay);
+    }
+
+    static void jar(PoseStack pose, MultiBufferSource buffers, Vessel v, float x, float y, float z,
+                    float w, float height, float d, float time, int light, int overlay) {
+        if (v.kind == Vessel.Kind.CELL) {
             BeetleBoxRenderer.cube(pose, buffers, Blocks.LIME_CONCRETE_POWDER.defaultBlockState(), x, y, z,
-                    size, height * 0.6f, size, light, overlay);
+                    w, height * 0.6f, d, light, overlay);
+            JarRenderer.draw(pose, buffers, v, x, y + 0.005f, z, w, height, d, time, light, overlay);
         } else {
-            JarRenderer.draw(pose, buffers, v, x + size * 0.06f, y + 0.005f, z + size * 0.06f,
-                    size * 0.88f, height * 0.85f, size * 0.88f, time, light, overlay);
-            BeetleBoxRenderer.cube(pose, buffers, Blocks.GLASS.defaultBlockState(), x, y, z, size, height, size,
+            JarRenderer.draw(pose, buffers, v, x + w * 0.06f, y + 0.005f, z + d * 0.06f,
+                    w * 0.88f, height * 0.85f, d * 0.88f, time, light, overlay);
+            BeetleBoxRenderer.cube(pose, buffers, Blocks.GLASS.defaultBlockState(), x, y, z, w, height, d,
                     light, overlay);
             BeetleBoxRenderer.cube(pose, buffers, Blocks.WHITE_CONCRETE.defaultBlockState(), x - 0.005f,
-                    y + height, z - 0.005f, size + 0.01f, 0.025f, size + 0.01f, light, overlay);
-            return;
+                    y + height, z - 0.005f, w + 0.01f, 0.025f, d + 0.01f, light, overlay);
         }
-        JarRenderer.draw(pose, buffers, v, x, y + 0.005f, z, size, height, size, time, light, overlay);
     }
 }

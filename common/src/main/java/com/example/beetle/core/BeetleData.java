@@ -49,6 +49,7 @@ public final class BeetleData {
     public boolean artificialCell;
     public boolean mandibleTied;
     public String deathCause = "";
+    public Mutation mutation = Mutation.NONE;
 
     // Sinh sản (chỉ bọ cái đã giao phối)
     public BeetleData sire;                  // bản chụp dữ liệu con đực
@@ -121,6 +122,7 @@ public final class BeetleData {
         d.genome = Genome.wild(r);
         if (r.nextDouble() < 0.01) d.genome.with(Genome.Color.MUTANT); // dòng màu đột biến bắt được ngoài tự nhiên
         d.bloodline = Bloodline.of(d.genome);
+        d.mutation = Mutation.roll(r);
         return d;
     }
 
@@ -195,6 +197,7 @@ public final class BeetleData {
         egg.fertile = r.nextDouble() < fertility;
         egg.weak = r.nextDouble() < 0.05 + 0.03 * steps;
         egg.bloodline = Bloodline.of(egg.genome);
+        egg.mutation = Mutation.inherit(mother.mutation, father.mutation, r);
         // Cận huyết từ F3: tăng tỷ lệ chết non
         if (r.nextDouble() < 0.10 * egg.inbreedingPenaltySteps()) egg.kill("Chết non do cận huyết");
         return egg;
@@ -236,6 +239,7 @@ public final class BeetleData {
         t.putBoolean("Fertile", fertile);
         t.putBoolean("Weak", weak);
         t.putBoolean("Reared", reared);
+        if (mutation != Mutation.NONE) t.putString("Mutation", mutation.name());
         t.putBoolean("Preserved", preserved);
         t.putInt("Wins", wins);
         t.putBoolean("CellBroken", cellBroken);
@@ -293,6 +297,7 @@ public final class BeetleData {
         d.fertile = !t.contains("Fertile") || t.getBoolean("Fertile");
         d.weak = t.getBoolean("Weak");
         d.reared = t.getBoolean("Reared");
+        d.mutation = Mutation.byName(t.getString("Mutation"));
         d.preserved = t.getBoolean("Preserved");
         d.wins = t.getInt("Wins");
         d.cellBroken = t.getBoolean("CellBroken");

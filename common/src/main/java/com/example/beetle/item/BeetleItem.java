@@ -1,5 +1,7 @@
 package com.example.beetle.item;
 
+import com.example.beetle.net.Notify;
+import com.example.beetle.core.Mutation;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleBlock;
 import com.example.beetle.block.CorpseBlockEntity;
@@ -86,14 +88,18 @@ public class BeetleItem extends Item {
     public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action,
                                             Player player, SlotAccess access) {
         BeetleData data = read(stack);
-        if (action != ClickAction.SECONDARY || !other.is(BeetleContent.ETHANOL.get()) || data == null
-                || data.isAlive() || data.preserved) return false;
-        data.preserved = true;
-        stack.addTagElement(BeetleContent.NBT_KEY, data.save());
-        if (!player.getAbilities().instabuild) {
-            other.shrink(1);
-            ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
-            if (!player.getInventory().add(bottle)) player.drop(bottle, false);
+        if (action != ClickAction.SECONDARY || data == null || data.isAlive()) return false;
+        if (other.is(BeetleContent.ETHANOL.get())) {
+            if (player.level().isClientSide) Notify.toast(player, "Xác bọ phải ngâm trong Hộp ngâm cồn (3 ngày).");
+            return true;
+        }
+        if (!other.is(BeetleContent.KNIFE.get()) || data.stage == Stage.EGG) return false;
+        if (!player.level().isClientSide) {
+            for (ItemStack part : Dissection.parts(data, new java.util.Random())) {
+                if (!player.getInventory().add(part)) player.drop(part, false);
+            }
+            other.hurtAndBreak(1, player, p -> { });
+            stack.shrink(1);
         }
         return true;
     }
@@ -138,38 +144,41 @@ public class BeetleItem extends Item {
         BeetleData b = read(stack);
         if (b == null) return super.getName(stack);
         String sex = b.stage.ordinal() >= Stage.PUPA.ordinal() ? (b.sex == BeetleData.Sex.MALE ? " ♂" : " ♀") : "";
-        return Component.literal(b.species.vi + " (" + b.species.latin + ") " + b.stage.label + sex
-                + (b.isAlive() ? "" : " (chết)"));
+        String name = b.mutation == Mutation.NONE ? b.species.vi + " (" + b.species.latin + ")"
+                : "★ " + b.mutation.displayName(b.species);
+        return Component.literal(name + " " + b.stage.label + sex + (b.isAlive() ? "" : " (chết)"));
     }
 
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        BeetleData b = read(stack);
+        return b != null && b.mutation != Mutation.NONE;
+    }
+
+    /** Chỉ hiện những gì nhìn thấy được, cộng kết quả đã đo bằng dụng cụ. */
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
         BeetleData b = read(stack);
         if (b == null) return;
-        line(tooltip, b.generationLabel() + " | " + b.bloodline.label);
-        line(tooltip, b.stageLabel());
-        if (b.deformed) line(tooltip, "Dị tật: " + b.deformity.label);
-        if (b.preserved) line(tooltip, "Đã ngâm cồn");
-        if (b.wins > 0) line(tooltip, "Thắng sumo: " + b.wins);
-        if (b.shockDays > 0) line(tooltip, "Đang sốc vi sinh");
-        if (b.stage.isFeedingLarva() || b.stage == Stage.PREPUPA) {
-            line(tooltip, String.format(Locale.ROOT, "Nặng %.1f g | hũ L3 tối thiểu %d ml",
-                    b.weight, b.species.minJarMl));
+        if (b.mutation != Mutation.NONE) line(tooltip, "Đột biến " + b.mutation.vi + ": " + b.mutation.effect);
+        if (b.deformed && b.stage.isImago()) line(tooltip, "Dị tật: " + b.deformity.label);
+        if (!b.isAlive()) line(tooltip, b.preserved ? "Đã ngâm cồn: làm được tiêu bản" : b.deathCause);
+        CompoundTag tag = stack.getTag();
+        boolean measured = false;
+        if (tag != null && tag.contains("SeenWeight")) {
+            line(tooltip, String.format(Locale.ROOT, "Cân được: %.1f g", tag.getDouble("SeenWeight")));
+            measured = true;
         }
-        if (b.stage.isImago()) line(tooltip, "Shift + chuột phải lên khối để thả");
-        if (b.sizeMm > 0) line(tooltip, String.format(Locale.ROOT, "Dài %.1f mm | hạng %s", b.sizeMm, SizeModel.rank(b)));
-        double horn = SizeModel.weaponMm(b);
-        if (b.stage.isImago() && horn > 0) line(tooltip, String.format(Locale.ROOT, "Sừng/kìm ≈ %.1f mm%s",
-                horn, SizeModel.longWeapon(b) ? " (dòng dài)" : ""));
-        if (b.stage.isImago()) {
-            Genome g = b.genome;
-            line(tooltip, "Mắt " + g.eye().label + " | màu " + g.color().label
-                    + (b.sex == BeetleData.Sex.MALE && b.species.hasWeapon() ? " | sừng " + g.hornShape().label : ""));
+        if (tag != null && tag.contains("SeenLength")) {
+            line(tooltip, "Đo được: " + tag.getString("SeenLength"));
+            measured = true;
         }
-        line(tooltip, String.format(Locale.ROOT, "Sức khoẻ %.0f", b.health));
-        if (!b.isAlive()) line(tooltip, b.deathCause);
-        if (b.sire != null) line(tooltip, "Đã giao phối, còn " + b.eggsLeft + " trứng");
-        if (b.cellBroken && !b.artificialCell) line(tooltip, "Kén đã sập!");
+        if (tag != null && tag.contains("SeenGenes")) {
+            line(tooltip, tag.getString("SeenGenes"));
+            measured = true;
+        }
+        if (!measured && b.isAlive()) line(tooltip, "Chưa đo: dùng cân, thước, máy gen hoặc kính lúp");
+        if (b.stage.isImago() && b.isAlive()) line(tooltip, "Shift + chuột phải lên khối để thả");
     }
 
     private static void line(List<Component> tooltip, String text) {
@@ -178,7 +187,13 @@ public class BeetleItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (level.isClientSide || level.getGameTime() % CARRY_INTERVAL != 0) return;
+        if (level.isClientSide) return;
+        if (level.getGameTime() % 40 == 0 && entity instanceof Player holder
+                && (selected || holder.getOffhandItem() == stack)) {
+            BeetleData held = read(stack);
+            if (held != null && held.isAlive() && held.stage.isImago()) MutationEffects.apply(holder, held.mutation);
+        }
+        if (level.getGameTime() % CARRY_INTERVAL != 0) return;
         if (!(entity instanceof Player player) || player.getAbilities().instabuild) return;
         BeetleData b = read(stack);
         if (b == null || !b.isAlive()) return;

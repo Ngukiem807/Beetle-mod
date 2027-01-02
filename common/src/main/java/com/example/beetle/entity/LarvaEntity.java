@@ -1,5 +1,7 @@
 package com.example.beetle.entity;
 
+import com.example.beetle.core.Mutation;
+import com.example.beetle.net.Notify;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.DugSoilBlock;
 import net.minecraft.world.level.GameRules;
@@ -13,7 +15,6 @@ import com.example.beetle.core.Environment;
 import com.example.beetle.core.Habitat;
 import com.example.beetle.core.Species;
 import com.example.beetle.core.Stage;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -104,10 +105,18 @@ public class LarvaEntity extends PathfinderMob {
         entityData.define(BURROWED, false);
     }
 
+    /** Thời điểm client nhận dữ liệu gần nhất, để hoạt ảnh chuyển giai đoạn chạy tiếp. */
+    private int dataTick;
+
+    public float daysSinceSync() { return (float) ((tickCount - dataTick) / BioTime.TICKS_PER_BIO_DAY); }
+
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (DATA.equals(key)) clientData = null;
+        if (DATA.equals(key)) {
+            clientData = null;
+            dataTick = tickCount;
+        }
     }
 
     @Override
@@ -228,9 +237,7 @@ public class LarvaEntity extends PathfinderMob {
                 if (scoop || player.isShiftKeyDown()) {
                     collect(player);
                 } else {
-                    player.sendSystemMessage(Component.literal(data.species.vi + " | " + data.stageLabel()
-                                    + " | Shift hoặc xẻng để bắt")
-                            .withStyle(ChatFormatting.YELLOW));
+                    Notify.toast(player, "Dùng kính lúp, cân hoặc thước để xem chỉ số. Shift hoặc xẻng để bắt.");
                 }
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -267,7 +274,8 @@ public class LarvaEntity extends PathfinderMob {
     @Override
     protected Component getTypeName() {
         BeetleData d = larva();
-        return d == null ? super.getTypeName() : Component.literal("Ấu trùng " + d.species.vi);
+        return d == null ? super.getTypeName() : Component.literal("Ấu trùng " + (d.mutation == Mutation.NONE
+                ? d.species.vi : "★ " + d.mutation.displayName(d.species)));
     }
 
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.SLIME_SQUISH_SMALL; }

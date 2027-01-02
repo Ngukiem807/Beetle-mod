@@ -1,0 +1,16 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "X X",
+  "X X"
+ ],
+ "key": {
+  "X": {
+   "item": "beetlebreeding:chitin"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:chitin_boots",
+  "count": 1
+ }
+}

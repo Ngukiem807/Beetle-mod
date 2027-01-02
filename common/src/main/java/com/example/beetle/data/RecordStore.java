@@ -1,11 +1,12 @@
 package com.example.beetle.data;
 
+import com.example.beetle.BeetleContent;
+import net.minecraft.world.item.ItemStack;
+import com.example.beetle.net.Notify;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.core.Records;
 import com.example.beetle.core.Species;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -80,6 +81,6 @@ public class RecordStore extends SavedData {
     }
 
     private static void say(Player player, String text) {
-        player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.GOLD));
+        Notify.toast(player, "Sổ tay", text, new ItemStack(BeetleContent.ENCYCLOPEDIA.get()));
     }
 }

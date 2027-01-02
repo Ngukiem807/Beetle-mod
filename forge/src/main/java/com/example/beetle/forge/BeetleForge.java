@@ -60,6 +60,7 @@ public class BeetleForge implements BeetleContent.Registrar {
     public BeetleForge() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         BeetleContent.register(this, ForgeBreedingChamberBlockEntity::new);
+        ForgeNetwork.register();
         blocks.register(bus);
         items.register(bus);
         blockEntities.register(bus);

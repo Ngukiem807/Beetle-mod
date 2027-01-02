@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "G G",
+  "G G",
+  "GIG"
+ ],
+ "key": {
+  "G": {
+   "item": "minecraft:glass"
+  },
+  "I": {
+   "item": "minecraft:iron_ingot"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:rearing_jar_5000ml",
+  "count": 1
+ }
+}

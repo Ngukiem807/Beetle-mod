@@ -86,7 +86,7 @@ public class RearingBoxBlockEntity extends BeetleContainerBlockEntity {
     }
 
     /** Số phần mùn cần để đầy hũ. */
-    public static int soilsFor(int volumeMl) { return volumeMl >= 3200 ? 4 : volumeMl >= 1400 ? 2 : 1; }
+    public static int soilsFor(int volumeMl) { return volumeMl >= 5000 ? 6 : volumeMl >= 3200 ? 4 : volumeMl >= 1400 ? 2 : 1; }
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {

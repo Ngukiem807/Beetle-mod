@@ -1,5 +1,8 @@
 package com.example.beetle.block;
 
+import com.example.beetle.core.Observe;
+import com.example.beetle.net.Notify;
+import com.example.beetle.core.BeetleData;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.Vessel;
 import com.example.beetle.item.JarOps;
@@ -62,8 +65,12 @@ public class RackBlockEntity extends BeetleBlockEntity implements Humidifiable {
         ItemStack held = player.getItemInHand(hand);
         int slot = slotAt(hit, facing);
         if (held.getItem() instanceof VesselItem) {
-            if (!items.get(slot).isEmpty()) slot = firstEmpty();
-            if (slot < 0) { say(player, "Kệ đã đầy."); return; }
+            boolean big = wide(held);
+            slot = findSpace(slot, big);
+            if (slot < 0) {
+                say(player, big ? "Hũ đại cần 2 ô trống liền nhau trên cùng một tầng." : "Kệ đã đầy.");
+                return;
+            }
             ItemStack one = held.copy();
             one.setCount(1);
             Vessel v = VesselItem.read(one);
@@ -73,31 +80,67 @@ public class RackBlockEntity extends BeetleBlockEntity implements Humidifiable {
             }
             items.set(slot, one);
             consume(held, player);
-        } else if (held.isEmpty()) {
-            if (hand != InteractionHand.MAIN_HAND || items.get(slot).isEmpty()) return;
-            give(player, items.get(slot));
-            items.set(slot, ItemStack.EMPTY);
         } else {
-            if (!(items.get(slot).getItem() instanceof VesselItem)) {
+            slot = owner(slot);
+            if (held.isEmpty()) {
+                if (hand != InteractionHand.MAIN_HAND || slot < 0) return;
+                give(player, items.get(slot));
+                items.set(slot, ItemStack.EMPTY);
+            } else if (slot < 0) {
                 say(player, "Bấm vào ô có hũ.");
                 return;
-            }
-            Vessel v = VesselItem.read(items.get(slot));
-            String message = JarOps.apply(v, held, player, Climate.airTemp(level, worldPosition), rng);
-            if (message == null) {
-                say(player, String.format(Locale.ROOT, "%s | thức ăn %.0f%% | ẩm %.0f%%",
-                        v.substrate.label, v.food * 100, v.humidity));
+            } else if (held.is(BeetleContent.MAGNIFIER.get())) {
+                inspect(player, held, items.get(slot));
                 return;
+            } else {
+                Vessel v = VesselItem.read(items.get(slot));
+                String message = JarOps.apply(v, held, player, Climate.airTemp(level, worldPosition), rng);
+                if (message == null) {
+                    say(player, String.format(Locale.ROOT, "%s | thức ăn %.0f%% | ẩm %.0f%%",
+                            v.substrate.label, v.food * 100, v.humidity));
+                    return;
+                }
+                v.lastTime = level.getGameTime();
+                VesselItem.write(items.get(slot), v);
+                say(player, message);
             }
-            v.lastTime = level.getGameTime();
-            VesselItem.write(items.get(slot), v);
-            say(player, message);
         }
         sync(0);
     }
 
-    private int firstEmpty() {
-        for (int i = 0; i < SLOTS; i++) if (items.get(i).isEmpty()) return i;
+    private void inspect(Player player, ItemStack lens, ItemStack jar) {
+        Vessel v = VesselItem.read(jar);
+        List<String> lines = new ArrayList<>();
+        lines.add("#" + v.volumeMl + " ml | " + v.substrate.label);
+        if (v.hasSubstrate()) {
+            lines.add("%" + (int) (v.food * 100) + "|Thức ăn");
+            lines.add("%" + (int) v.humidity + "|Độ ẩm");
+            if (v.mites) lines.add("!Có mạt!");
+        }
+        for (BeetleData b : v.beetles) lines.addAll(Observe.lines(b));
+        Notify.panel(player, "Kính lúp: hũ trên kệ", lens, lines);
+    }
+
+    /** Hũ đại (5000 ml) rộng bằng hai ô. */
+    public static boolean wide(ItemStack stack) {
+        return stack.getItem() instanceof VesselItem vessel && vessel.volumeMl() >= 5000;
+    }
+
+    /** Ô thực sự đang giữ hũ phủ lên vị trí này, -1 nếu vị trí trống. */
+    private int owner(int slot) {
+        if (!items.get(slot).isEmpty()) return slot;
+        return slot % 3 > 0 && wide(items.get(slot - 1)) ? slot - 1 : -1;
+    }
+
+    private boolean fits(int slot, boolean big) {
+        if (slot < 0 || slot >= SLOTS || owner(slot) >= 0) return false;
+        return !big || slot % 3 < 2 && owner(slot + 1) < 0;
+    }
+
+    private int findSpace(int preferred, boolean big) {
+        if (fits(preferred, big)) return preferred;
+        if (big && preferred % 3 > 0 && fits(preferred - 1, true)) return preferred - 1;
+        for (int i = 0; i < SLOTS; i++) if (fits(i, big)) return i;
         return -1;
     }
 

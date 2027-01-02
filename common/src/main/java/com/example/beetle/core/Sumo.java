@@ -12,7 +12,8 @@ public final class Sumo {
         double weapon = b.sex == BeetleData.Sex.MALE && b.species.hasWeapon()
                 ? 0.8 + 0.4 * b.genome.hornScore() : 0.5;
         double fit = Math.max(0.2, b.health / 100) * (1 + Math.min(7, b.jellyDays) / 25);
-        return size * weapon * reach(b) * fit * (b.deformed ? 0.8 : 1);
+        return size * weapon * reach(b) * fit * (b.deformed ? 0.8 : 1)
+                * (b.mutation == Mutation.IRON ? 1.25 : 1);
     }
 
     /** Gene sừng/kìm dài cho lợi thế tầm với. */

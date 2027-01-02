@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "H",
+  "S",
+  "S"
+ ],
+ "key": {
+  "H": {
+   "item": "beetlebreeding:giant_beetle_horn"
+  },
+  "S": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "item": "beetlebreeding:giant_horn_lance",
+  "count": 1
+ }
+}

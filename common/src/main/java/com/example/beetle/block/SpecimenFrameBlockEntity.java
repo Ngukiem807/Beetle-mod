@@ -30,6 +30,13 @@ public class SpecimenFrameBlockEntity extends BeetleBlockEntity {
 
     @Override
     public boolean useItem(ItemStack stack, Player player) {
+        if (stack.is(BeetleContent.MAGNIFIER.get()) && specimen != null) {
+            say(player, String.format(Locale.ROOT, "%s (%s) %s | %.1f mm hạng %s | %s%s",
+                    specimen.species.vi, specimen.species.latin,
+                    specimen.sex == BeetleData.Sex.MALE ? "♂" : "♀", specimen.sizeMm, SizeModel.rank(specimen),
+                    specimen.generationLabel(), specimen.wins > 0 ? " | thắng sumo " + specimen.wins : ""));
+            return true;
+        }
         if (!stack.is(BeetleContent.BEETLE.get())) return false;
         BeetleData b = BeetleItem.read(stack);
         if (specimen != null) say(player, "Khung đã có tiêu bản.");
@@ -51,10 +58,7 @@ public class SpecimenFrameBlockEntity extends BeetleBlockEntity {
             spread = !spread;
             sync(0);
         } else {
-            say(player, String.format(Locale.ROOT, "%s (%s) %s | %.1f mm hạng %s | %s%s",
-                    specimen.species.vi, specimen.species.latin,
-                    specimen.sex == BeetleData.Sex.MALE ? "♂" : "♀", specimen.sizeMm, SizeModel.rank(specimen),
-                    specimen.generationLabel(), specimen.wins > 0 ? " | thắng sumo " + specimen.wins : ""));
+            say(player, specimen.species.vi + " (" + specimen.species.latin + "). Soi kính lúp để đọc nhãn.");
         }
     }
 

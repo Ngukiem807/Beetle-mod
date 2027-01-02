@@ -1,0 +1,12 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "beetlebreeding:floral_foam_block"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:foam_piece",
+  "count": 6
+ }
+}

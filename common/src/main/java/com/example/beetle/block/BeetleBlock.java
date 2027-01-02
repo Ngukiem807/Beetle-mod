@@ -1,5 +1,8 @@
 package com.example.beetle.block;
 
+import com.example.beetle.power.PowerNode;
+import com.example.beetle.power.Wire;
+import net.minecraft.world.item.BlockItem;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.client.ClientScreens;
 import net.minecraft.core.BlockPos;
@@ -106,6 +109,10 @@ public class BeetleBlock extends BaseEntityBlock implements SimpleWaterloggedBlo
                                  InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof BeetleBlockEntity be)) return InteractionResult.PASS;
         ItemStack stack = player.getItemInHand(hand);
+        // cầm dây điện bấm vào máy hoặc tường luồn dây: nhường cho việc đặt dây
+        if (this instanceof PowerNode && stack.getItem() instanceof BlockItem item && item.getBlock() instanceof Wire) {
+            return InteractionResult.PASS;
+        }
         // Shift + tay không: nhấc nguyên hũ/khay, giữ trọn dữ liệu bên trong
         if (be.portable() && player.isShiftKeyDown() && stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             if (!level.isClientSide) {
@@ -125,10 +132,14 @@ public class BeetleBlock extends BaseEntityBlock implements SimpleWaterloggedBlo
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (level.isClientSide) {
-            if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && be instanceof BeetleContainerBlockEntity) {
+            if (be instanceof BeetleContainerBlockEntity && (stack.isEmpty() && hand == InteractionHand.MAIN_HAND
+                    || stack.is(BeetleContent.MAGNIFIER.get()))) {
                 ClientScreens.openVessel(pos);
             }
             return InteractionResult.SUCCESS;
+        }
+        if (be instanceof BeetleContainerBlockEntity && stack.is(BeetleContent.MAGNIFIER.get())) {
+            return InteractionResult.CONSUME; // client đã mở bảng soi
         }
         if (!stack.isEmpty() && be.useItem(stack, player)) return InteractionResult.CONSUME;
         be.useEmpty(player, player.isShiftKeyDown());

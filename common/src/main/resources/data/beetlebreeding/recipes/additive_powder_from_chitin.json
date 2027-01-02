@@ -1,0 +1,18 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "beetlebreeding:chitin_powder"
+  },
+  {
+   "item": "minecraft:sugar"
+  },
+  {
+   "item": "beetlebreeding:yeast"
+  }
+ ],
+ "result": {
+  "item": "beetlebreeding:additive_powder",
+  "count": 2
+ }
+}

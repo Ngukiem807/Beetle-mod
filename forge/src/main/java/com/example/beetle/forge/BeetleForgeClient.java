@@ -1,5 +1,6 @@
 package com.example.beetle.forge;
 
+import com.example.beetle.client.MachineRenderers;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.block.BeetleContainerBlockEntity;
 import com.example.beetle.client.BeetleBoxRenderer;
@@ -37,6 +38,9 @@ public final class BeetleForgeClient {
         event.registerBlockEntityRenderer(BeetleContent.FRAME_BE.get(), SpecimenRenderer::new);
         event.registerBlockEntityRenderer(BeetleContent.ARENA_BE.get(), ArenaRenderer::new);
         event.registerBlockEntityRenderer(BeetleContent.CORPSE_BE.get(), CorpseRenderer::new);
+        event.registerBlockEntityRenderer(BeetleContent.ETHANOL_BOX_BE.get(), MachineRenderers.Ethanol::new);
+        event.registerBlockEntityRenderer(BeetleContent.BIO_GEN_BE.get(), MachineRenderers.BioCage::new);
+        event.registerBlockEntityRenderer(BeetleContent.CONDUIT_BE.get(), MachineRenderers.Conduit::new);
         event.registerEntityRenderer(BeetleContent.LARVA_ENTITY.get(), LarvaEntityRenderer::new);
         event.registerEntityRenderer(BeetleContent.BEETLE_ENTITY.get(), BeetleEntityRenderer::new);
     }

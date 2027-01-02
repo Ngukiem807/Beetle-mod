@@ -2,6 +2,7 @@ package com.example.beetle.client;
 
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.item.MeasureToolItem;
+import com.example.beetle.net.Notice;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -24,5 +25,10 @@ public final class ClientScreens {
 
     public static void openEncyclopedia(InteractionHand hand) {
         Minecraft.getInstance().setScreen(new EncyclopediaScreen(hand));
+    }
+
+    public static void notice(Notice notice) {
+        if (notice.panel()) Minecraft.getInstance().setScreen(new InfoScreen(notice));
+        else NoticeToast.show(notice);
     }
 }

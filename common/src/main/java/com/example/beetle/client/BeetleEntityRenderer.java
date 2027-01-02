@@ -1,5 +1,6 @@
 package com.example.beetle.client;
 
+import com.example.beetle.core.Stage;
 import com.example.beetle.BeetleContent;
 import com.example.beetle.core.BeetleData;
 import com.example.beetle.entity.BeetleEntity;
@@ -69,6 +70,14 @@ public class BeetleEntityRenderer extends EntityRenderer<BeetleEntity> {
             if (climbing) { // đầu hướng lên, bụng áp vào thân cây hoặc người
                 if (carrier == null) pose.translate(0, entity.getBbHeight() * 0.5, entity.getBbWidth() * 0.5);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
+            }
+            float molt = b.stage == Stage.TENERAL ? MoltAnimation.progress(b, entity.daysSinceSync()) : -1;
+            if (molt >= 0) {
+                MoltAnimation.render(pose, buffers, b, molt, scale, entity.tickCount + partialTick, light,
+                        OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+                super.render(entity, yaw, partialTick, pose, buffers, light);
+                return;
             }
             pose.scale(scale, scale, scale);
             float time = entity.isSnapping() ? (entity.tickCount + partialTick) * 12 : entity.tickCount + partialTick;
